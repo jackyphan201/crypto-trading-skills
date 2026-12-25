@@ -1,0 +1,168 @@
+{
+  "version": "1.0",
+  "checked": "2026-12-25",
+  "licences": {
+    "binance": {
+      "paid_product": "no",
+      "summary": "Market data is licensed CC BY-NC-SA 4.0. Paid products need a written enterprise data licence.",
+      "terms": "https://data.binance.vision/Binance_Vision-Terms_of_Use.pdf (v1.1, 2026-12-21) and Binance API Market Data Terms (v1.0, 2026-12-04), clauses 3 and 4",
+      "contact": "data.licensing@binance.com",
+      "basis": "read in full"
+    },
+    "hyperliquid": {
+      "paid_product": "unknown",
+      "summary": "The Terms of Use (2026-06-15) cover the website only and say nothing about API data in a paid product. Ask before selling.",
+      "terms": "https://app.hyperliquid.xyz/terms",
+      "basis": "read, no clause on API data"
+    },
+    "polymarket": {
+      "paid_product": "unknown",
+      "summary": "Terms bar reselling the data to capital market clients and data distributors. The clause on other paid tools was not read.",
+      "terms": "https://polymarket.com/tos",
+      "basis": "search extract only"
+    },
+    "kalshi": {
+      "paid_product": "no",
+      "summary": "Developer Agreement is reported to allow API data only for your own trading, with no sharing without written permission.",
+      "terms": "https://kalshi.com/developer-agreement",
+      "basis": "secondary sources, the page refused automated reading"
+    }
+  },
+  "hosts": {
+    "fapi.binance.com": {"per_minute": 2400, "used_header": "x-mbx-used-weight-1m"},
+    "api.binance.com": {"per_minute": 6000, "used_header": "x-mbx-used-weight-1m"},
+    "api.hyperliquid.xyz": {"per_minute": 1200}
+  },
+  "skills": {
+    "perp-market-data": {"script": "perp.py", "sources": "perp"},
+    "prediction-market-data": {"script": "prediction.py", "sources": "prediction"}
+  },
+  "needs": {
+    "perp": [
+      ["Mark price, index price, funding rate", "binance.perp.mark", "hyperliquid.perp.context"],
+      ["Funding history and interval", "binance.perp.funding", "hyperliquid.perp.funding"],
+      ["Open interest now", "binance.perp.oi", "hyperliquid.perp.context"],
+      ["Open interest one hour ago", "binance.perp.oi_history", null],
+      ["Order book", "binance.perp.book", "hyperliquid.perp.book"],
+      ["Candles", "binance.perp.candles", "hyperliquid.perp.candles"],
+      ["Spot order book, for the basis", "binance.spot.book", null]
+    ],
+    "prediction": [
+      ["Session, target price, status", "binance.prediction.session", "polymarket.prediction.session", "kalshi.prediction.sessions"],
+      ["Order book of each side", "binance.prediction.book", "polymarket.prediction.book", "kalshi.prediction.book"],
+      ["Live price of the settlement feed", "binance.prediction.price", null, null],
+      ["Taker fee", "binance.prediction.session", "polymarket.prediction.session", "kalshi.prediction.series"],
+      ["Past results", "binance.prediction.results", "polymarket.prediction.session", "kalshi.prediction.sessions"]
+    ]
+  },
+  "sources": {
+    "binance.perp.mark": {
+      "url": "https://fapi.binance.com/fapi/v1/premiumIndex?symbol={symbol}",
+      "gives": ["markPrice", "indexPrice", "lastFundingRate", "nextFundingTime", "time"],
+      "weight": "1", "max_age": 120, "status": "official"
+    },
+    "binance.perp.funding": {
+      "url": "https://fapi.binance.com/fapi/v1/fundingRate?symbol={symbol}&limit={limit}",
+      "gives": ["0.fundingTime", "0.fundingRate"],
+      "weight": "500 calls per 5 min", "max_age": 30600, "status": "official"
+    },
+    "binance.perp.oi": {
+      "url": "https://fapi.binance.com/fapi/v1/openInterest?symbol={symbol}",
+      "gives": ["openInterest", "time"],
+      "weight": "1", "max_age": 120, "status": "official"
+    },
+    "binance.perp.oi_history": {
+      "url": "https://fapi.binance.com/futures/data/openInterestHist?symbol={symbol}&period=5m&limit=13",
+      "gives": ["0.sumOpenInterest", "0.timestamp"],
+      "weight": "1000 calls per 5 min", "max_age": 900, "status": "official"
+    },
+    "binance.perp.book": {
+      "url": "https://fapi.binance.com/fapi/v1/depth?symbol={symbol}&limit=20",
+      "gives": ["bids", "asks", "E"],
+      "weight": "2", "max_age": 6, "status": "official"
+    },
+    "binance.perp.candles": {
+      "url": "https://fapi.binance.com/fapi/v1/klines?symbol={symbol}&interval={interval}&limit={limit}",
+      "gives": ["0.0", "0.4", "0.6", "0.9"],
+      "weight": "1 to 10, by limit", "status": "official"
+    },
+    "binance.spot.book": {
+      "url": "https://api.binance.com/api/v3/depth?symbol={symbol}&limit=20",
+      "gives": ["bids", "asks"],
+      "weight": "5", "status": "official"
+    },
+    "hyperliquid.perp.context": {
+      "url": "https://api.hyperliquid.xyz/info",
+      "body": {"type": "metaAndAssetCtxs"},
+      "gives": ["0.universe.0.name", "1.0.markPx", "1.0.oraclePx", "1.0.funding", "1.0.openInterest"],
+      "weight": "20", "status": "official"
+    },
+    "hyperliquid.perp.funding": {
+      "url": "https://api.hyperliquid.xyz/info",
+      "body": {"type": "fundingHistory", "coin": "{symbol}", "startTime": "{since}"},
+      "gives": ["0.fundingRate", "0.time"],
+      "weight": "20 or more", "max_age": 7500, "status": "official"
+    },
+    "hyperliquid.perp.book": {
+      "url": "https://api.hyperliquid.xyz/info",
+      "body": {"type": "l2Book", "coin": "{symbol}"},
+      "gives": ["levels.0.0.px", "levels.1.0.sz", "time"],
+      "weight": "2", "max_age": 6, "status": "official"
+    },
+    "hyperliquid.perp.candles": {
+      "url": "https://api.hyperliquid.xyz/info",
+      "body": {"type": "candleSnapshot", "req": {"coin": "{symbol}", "interval": "{interval}", "startTime": "{since}", "endTime": "{until}"}},
+      "gives": ["0.t", "0.T", "0.c", "0.v"],
+      "weight": "20 or more", "status": "official"
+    },
+    "binance.prediction.session": {
+      "url": "https://www.binance.com/bapi/defi/v1/public/wallet-direct/prediction/web/market/event/detail",
+      "body": {"eventSlug": "{slug}", "startDate": "{start_ms}"},
+      "gives": ["data.startDate", "data.endDate", "data.feeRateBps", "data.vendor", "data.eventMetadata.extra.startPrice", "data.ungroupedMarkets.0.marketId", "data.ungroupedMarkets.0.outcomes.0.tokenId"],
+      "weight": "not published", "status": "website"
+    },
+    "binance.prediction.book": {
+      "url": "https://www.binance.com/bapi/defi/v1/public/wallet-direct/prediction/msite-web/order-book",
+      "body": {"marketId": "{market}", "tokenId": "{token}", "vendor": "{vendor}"},
+      "gives": ["data.outcome", "data.tokenId", "data.asks", "data.bids", "data.timestamp"],
+      "weight": "not published", "max_age": 6, "status": "website"
+    },
+    "binance.prediction.price": {
+      "url": "https://www.binance.com/bapi/defi/v1/public/wallet-direct/prediction/msite-web/crypto/price-history",
+      "body": {"symbol": "{symbol}", "interval": "1w", "targetPoints": 120, "timeframe": "{timeframe}"},
+      "gives": ["data.symbol", "data.data.0.timestamp", "data.data.0.price"],
+      "weight": "not published", "max_age": 6, "status": "website"
+    },
+    "binance.prediction.results": {
+      "url": "https://www.binance.com/bapi/defi/v1/public/wallet-direct/prediction/market/list/crypto/up-down/settled",
+      "body": {"symbol": "{symbol}", "timeframe": "{timeframe}"},
+      "gives": ["data.marketTopics.0.startDate", "data.marketTopics.0.variantData.startPrice", "data.marketTopics.0.variantData.endPrice", "data.marketTopics.0.markets.0.outcomes.0.winner"],
+      "weight": "not published", "status": "website"
+    },
+    "polymarket.prediction.session": {
+      "url": "https://gamma-api.polymarket.com/events?slug={slug}",
+      "gives": ["0.endDate", "0.markets.0.clobTokenIds", "0.markets.0.outcomes", "0.markets.0.feeSchedule.rate", "0.markets.0.eventStartTime"],
+      "weight": "not found", "cache": "up to 300 s, see the Age header", "status": "official"
+    },
+    "polymarket.prediction.book": {
+      "url": "https://clob.polymarket.com/book?token_id={token}",
+      "gives": ["asset_id", "asks", "bids", "timestamp"],
+      "weight": "not found", "max_age": 30, "status": "official"
+    },
+    "kalshi.prediction.sessions": {
+      "url": "https://external-api-read.kalshi.com/trade-api/v2/markets?series_ticker={series}&status={status}&limit={limit}",
+      "gives": ["markets.0.ticker", "markets.0.open_time", "markets.0.close_time", "markets.0.floor_strike", "markets.0.status"],
+      "weight": "not published for calls without a key", "status": "official"
+    },
+    "kalshi.prediction.book": {
+      "url": "https://external-api-read.kalshi.com/trade-api/v2/markets/{ticker}/orderbook?depth=20",
+      "gives": ["orderbook_fp.yes_dollars", "orderbook_fp.no_dollars"],
+      "weight": "not published for calls without a key", "status": "official"
+    },
+    "kalshi.prediction.series": {
+      "url": "https://external-api-read.kalshi.com/trade-api/v2/series/{series}",
+      "gives": ["series.fee_type", "series.fee_multiplier"],
+      "weight": "not published for calls without a key", "status": "official"
+    }
+  }
+}
