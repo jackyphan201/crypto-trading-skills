@@ -67,16 +67,12 @@ At 63 cents the answer would have been WAIT, with the price that would change it
 | [strategy-check](skills/strategy-check/SKILL.md) | "Did buying RSI under 30 ever work?" | A backtest against random entries, with the newest data sealed |
 | [connect-exchange](skills/connect-exchange/SKILL.md) | "Show me my positions" | Your open positions and fills, read-only |
 
-Use one alone or let `trading-desk` run the chain:
-
-```mermaid
-flowchart LR
-  data[market data] --> signals[session-signals] --> forecast --> advisor[trade-advisor]
-  forecast -- locked before the result --> journal[trade-journal]
-  advisor -- WAIT --> watch[trade-watch]
-  advisor -- ENTER --> journal
-  watch --> journal
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/flow-dark.svg">
+    <img src="docs/img/flow-light.svg" width="900" alt="Market data goes to session-signals, then forecast, then trade-advisor. WAIT leads to trade-watch. The forecast is locked in trade-journal before the result, and trades go there on ENTER or once the price fits.">
+  </picture>
+</p>
 
 ## Does it make money?
 
