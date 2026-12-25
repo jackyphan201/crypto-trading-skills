@@ -1,17 +1,32 @@
 """Perpetual futures market data in one format for every venue. Reads public data only: no key, no account, no orders."""
+import argparse, statistics
+
 # >>> shared core, written by tools/build.py, do not edit here
-import argparse, calendar, json, math, statistics, sys, time
+import json, math, sys, time
 import urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from email.utils import parsedate_to_datetime
 
+
+class Missing(Exception):
+    """A value that is absent or cannot be trusted."""
+
+
+def need(ok, why):
+    if not ok:
+        raise Missing(why)
+
+
+def say(out, usable=True, limited=False):
+    """Print the answer with one top-level field per line, and return the exit code."""
+    text = lambda v: json.dumps(v, allow_nan=False, ensure_ascii=False)
+    print('{' + ',\n '.join(f'{text(k)}: {text(v)}' for k, v in out.items()) + '}')
+    return 0 if usable else 3 if limited else 4
+
+
 BLOCKED = (403, 418, 429)
 MIN_WAIT = 120      # Seconds to stay away after a venue says stop.
 CLOCK_SLACK = 5     # A time stamp this far in the future means a wrong clock, not fresh data.
-
-
-class Missing(Exception):
-    """The venue did not give this value in a form that can be trusted."""
 
 
 class Limited(Missing):
@@ -34,9 +49,9 @@ class Reader:
         self.opener, self.clock = opener, clock
         self.held, self.busy, self.used, self.missing = {}, {}, {}, []
 
-    def call(self, source, **values):
+    def call(self, source, _head=None, _query='', **values):
         s = SOURCES[source]
-        url = s['url'].format_map({k: urllib.parse.quote(str(v), safe='') for k, v in values.items()})
+        url = s['url'].format_map({k: urllib.parse.quote(str(v), safe='') for k, v in values.items()}) + _query
         host = urllib.parse.urlsplit(url).hostname
         if self.held.get(host, 0) > self.clock():
             raise Limited('rate limited')
@@ -44,6 +59,7 @@ class Reader:
         head = {'Accept': 'application/json', 'User-Agent': 'market-data-skill/1.0'}
         if body:
             head['Content-Type'] = 'application/json'
+        head.update(_head or {})
         try:
             with self.opener(urllib.request.Request(url, data=body, headers=head), timeout=8) as r:
                 raw, seen = r.read(), r.headers
@@ -51,7 +67,11 @@ class Reader:
             if e.code in BLOCKED:
                 self.held[host] = self.clock() + self.wait(e.headers.get('Retry-After'))
                 raise Limited('rate limited') from None
-            raise Missing(f'HTTP {e.code}') from None
+            try:
+                code = json.loads(e.read(2000))['code']   # The number only. A message can hold an IP address.
+            except (ValueError, KeyError, TypeError):
+                code = None
+            raise Missing(f'HTTP {e.code}' + (f' ({code})' if isinstance(code, int) else '')) from None
         except OSError as e:
             raise Missing('network: ' + str(getattr(e, 'reason', e))[:80]) from None
         rule = HOSTS.get(host, {})
@@ -61,6 +81,8 @@ class Reader:
         # An Age header means a cache answered. The data is at least that old, whatever the clock says.
         age = seen.get('Age') or ''
         self.used[source] = round(self.clock() - int(age), 3) if age.isdigit() else self.used.get(source)
+        if s.get('text'):
+            return raw
         try:
             return json.loads(raw)
         except ValueError:
@@ -101,11 +123,16 @@ class Reader:
                     self.missing.append(dict(field=k, reason=f'unexpected answer ({type(e).__name__})'))
         return out
 
-    def footer(self, venue):
+    def again(self):
+        """Forget the last snapshot, but not a venue that asked us to stop."""
+        self.used, self.missing = {}, []
+        return self
+
+    def footer(self, *venues):
         now = self.clock()
         out = dict(missing=self.missing,
                    sources=[dict(id=k, ts=t, age_s=None if t is None else round(now - t, 1)) for k, t in sorted(self.used.items())],
-                   paid_product=LICENCES[venue])
+                   paid_product=LICENCES[venues[0]] if len(venues) == 1 else {v: LICENCES[v] for v in venues})
         if self.held:
             out['retry_after_s'] = round(max(self.held.values()) - now)
         if any(v > .6 for v in self.busy.values()):
@@ -121,11 +148,6 @@ def adapters():
     return {c.__name__.lower(): c for c in Venue.__subclasses__()}
 
 
-def need(ok, why):
-    if not ok:
-        raise Missing(why)
-
-
 def levels(rows, best_first):
     """Order book side as [[price, size]] with the best price first, whatever order the venue uses."""
     out = sorted(([float(p), float(q)] for p, q in rows), key=lambda x: x[0], reverse=best_first == 'high')
@@ -137,9 +159,22 @@ def not_crossed(asks, bids):
     need(not asks or not bids or asks[0][0] >= bids[0][0], 'order book is crossed')
 
 
-def say(out, usable=True, limited=False):
-    print(json.dumps(out, allow_nan=False, ensure_ascii=False, indent=1))
-    return 0 if usable else 3 if limited else 4
+def stream(take, every, seconds, clock=time.time, sleep=time.sleep):
+    """One compact snapshot per line until the time is up, for a program that reads them from a pipe."""
+    end = clock() + seconds
+    try:
+        while True:
+            at = clock()
+            out, held = take()
+            print(json.dumps(out, allow_nan=False, ensure_ascii=False, separators=(',', ':')), flush=True)
+            if held:
+                return 3
+            if at + every > end:
+                return 0
+            sleep(max(0, at + every - clock()))
+    except (BrokenPipeError, KeyboardInterrupt):   # The reader has what it wanted.
+        sys.stderr.close()
+        return 0
 
 
 VENUES = ('binance', 'hyperliquid')
@@ -151,7 +186,7 @@ SOURCES = {
     'binance.perp.oi': {'url': 'https://fapi.binance.com/fapi/v1/openInterest?symbol={symbol}', 'max_age': 120},
     'binance.perp.oi_history': {'url': 'https://fapi.binance.com/futures/data/openInterestHist?symbol={symbol}&period=5m&limit=13', 'max_age': 900},
     'binance.perp.book': {'url': 'https://fapi.binance.com/fapi/v1/depth?symbol={symbol}&limit=20', 'max_age': 6},
-    'binance.perp.candles': {'url': 'https://fapi.binance.com/fapi/v1/klines?symbol={symbol}&interval={interval}&limit={limit}'},
+    'binance.perp.candles': {'url': 'https://fapi.binance.com/fapi/v1/klines?symbol={symbol}&interval={interval}&limit={limit}&endTime={until}'},
     'binance.spot.book': {'url': 'https://api.binance.com/api/v3/depth?symbol={symbol}&limit=20'},
     'hyperliquid.perp.context': {'url': 'https://api.hyperliquid.xyz/info', 'body': {'type': 'metaAndAssetCtxs'}},
     'hyperliquid.perp.funding': {'url': 'https://api.hyperliquid.xyz/info', 'body': {'type': 'fundingHistory', 'coin': '{symbol}', 'startTime': '{since}'}, 'max_age': 7500},
@@ -201,7 +236,15 @@ class Binance(Venue):
         return z['asks'], z['bids']
 
     def candles(self, interval, count):
-        rows = self.r.call('binance.perp.candles', symbol=self.pair, interval=interval, limit=count + 1)
+        # One answer holds at most 1,000 rows here, so a longer history is read backwards page by page.
+        rows, until = [], int(self.r.clock() * 1000)
+        while len(rows) < count + 1:
+            ask = min(1000, count + 1 - len(rows))
+            page = self.r.call('binance.perp.candles', symbol=self.pair, interval=interval, limit=ask, until=until)
+            rows = page + rows
+            if len(page) < ask:
+                break
+            until = page[0][0] - 1
         return [[v[0] / 1000, *(float(x) for x in v[1:6]), float(v[9])] for v in rows]
 
     def payments(self, count):
@@ -353,17 +396,21 @@ def history(r, venue, symbol, kind, interval, count):
 
 def main(argv=None, reader=None):
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('command', choices=('snapshot', 'candles', 'funding'))
+    p.add_argument('command', choices=('snapshot', 'candles', 'funding', 'watch'))
     p.add_argument('--venue', choices=VENUES, default=VENUES[0])
     p.add_argument('--symbol', default='BTC', help='base coin, for example BTC')
     p.add_argument('--interval', choices=STEP, default='1m')
-    p.add_argument('--limit', type=int, default=100, help='rows of history, 1 to 1000')
+    p.add_argument('--limit', type=int, default=100, help='rows of history, 1 to 10000')
     p.add_argument('--notional', type=float, default=1000, help='order size in USD for the price impact')
+    p.add_argument('--every', type=float, default=10, help='watch: seconds between snapshots, 3 or more')
+    p.add_argument('--for', type=float, default=600, dest='seconds', help='watch: seconds until it stops, up to 14400')
     a = p.parse_args(argv)
     symbol = a.symbol.upper()
-    if not symbol.isalnum() or not 1 <= a.limit <= 1000 or not 0 < a.notional < 1e9:
-        p.error('symbol must be letters and digits, limit 1 to 1000, notional above 0')
+    if not symbol.isalnum() or not 1 <= a.limit <= 10000 or not 0 < a.notional < 1e9 or not 3 <= a.every <= 600 or not 0 < a.seconds <= 14400:
+        p.error('symbol must be letters and digits, limit 1 to 10000, notional above 0, --every 3 to 600, --for up to 14400')
     r = reader or Reader()
+    if a.command == 'watch':
+        return stream(lambda: (snapshot(r.again(), a.venue, symbol, a.notional)[0], bool(r.held)), a.every, a.seconds)
     if a.command == 'snapshot':
         out, usable = snapshot(r, a.venue, symbol, a.notional)
     else:

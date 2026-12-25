@@ -1,5 +1,5 @@
 """Offline tests. Every answer of a venue is made up here, so no market data is stored in the repository."""
-import ast, contextlib, importlib.util, io, json, re, sys, tempfile, unittest, urllib.error, zipfile
+import ast, contextlib, importlib.util, io, json, re, shlex, sys, tempfile, unittest, unittest.mock, urllib.error, zipfile
 from email.message import Message
 from pathlib import Path
 
@@ -148,7 +148,7 @@ class Perp(unittest.TestCase):
         r = perp.Reader(Web(('klines', '', 429)), lambda: NOW)
         for _ in range(3):
             with self.assertRaises(perp.Limited):
-                r.call('binance.perp.candles', symbol='X', interval='1m', limit=1)
+                r.call('binance.perp.candles', symbol='X', interval='1m', limit=1, until=1)
         self.assertEqual(len(r.opener.calls), 1)   # Blocked once, never asked again.
         d, _, _ = run(perp, ['candles'], ('klines', '', (candles(), {'x-mbx-used-weight-1m': '1500'})))
         self.assertIn('slow_down', d)
@@ -267,31 +267,46 @@ class Repository(unittest.TestCase):
 
     def test_registry(self):
         for k, v in REG['sources'].items():
-            self.assertRegex(k, r'^[a-z]+\.(perp|spot|prediction)\.[a-z_]+$')
+            self.assertRegex(k, r'^[a-z]+\.(perp|spot|prediction|account|news)\.[a-z_]+$')
             self.assertTrue(v['url'].startswith('https://') and v['gives'] and v['weight'] and v['status'] in ('official', 'website'), k)
             self.assertIn(k.split('.')[0], REG['licences'])
+        self.assertEqual(set(REG['licences']), set(build.NAMES))
         self.assertTrue(all(v['paid_product'] in ('yes', 'no', 'unknown') for v in REG['licences'].values()))
-        for rows in REG['needs'].values():
+        for kind, rows in REG['needs'].items():
             self.assertTrue(all(x in REG['sources'] for row in rows for x in row[1:] if x))
+            self.assertLessEqual({k for k in REG['sources'] if k.split('.')[1] == kind}, {x for row in rows for x in row[1:]})
+        self.assertEqual(set(REG['skills']), {p.name for p in (ROOT / 'skills').iterdir() if p.is_dir()})
+
+    def scripts(self):
+        for skill, scripts in REG['skills'].items():
+            self.assertEqual({p.name for p in (ROOT / 'skills' / skill).glob('scripts/*')} - {'__pycache__'}, set(scripts))
+            for script, spec in scripts.items():
+                yield skill, spec, (ROOT / 'skills' / skill / 'scripts' / script).read_text()
 
     def test_scripts_use_exactly_the_registered_endpoints(self):
-        for module, script in ((perp, 'perp-market-data/scripts/perp.py'), (prediction, 'prediction-market-data/scripts/prediction.py')):
-            code = (ROOT / 'skills' / script).read_text()
-            called = set(re.findall(r"(?:call|answer)\('([a-z_.]+)'", code))
-            self.assertEqual(called, set(module.SOURCES))
-            after = code.split('# <<< shared core')[1]
-            self.assertNotIn('http', after)   # No address outside the registry.
+        for skill, spec, code in self.scripts():
+            own = code.split('# <<< shared core')[1]
+            self.assertNotRegex(own.replace('http://purl.org/dc/elements/1.1/', ''), r'https?://', skill)   # No address outside the registry. The one left out is the name of a date tag, never opened.
+            if 'sources' in spec and spec['sources'] != 'news':   # The news script reads every source it has.
+                called = set(re.findall(r"(?:call|answer|signed)\('([a-z_.]+)'", own))
+                self.assertEqual(called, set(build.endpoints(REG, spec['sources'], build.venues_of(REG, spec['sources']))), skill)
 
     def test_scripts_are_safe_to_ship(self):
-        for path in ROOT.glob('skills/*/scripts/*.py'):
-            code = path.read_text()
+        for skill, spec, code in self.scripts():
             tree = ast.parse(code)
             names = {a.name.split('.')[0] for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names} | {n.module.split('.')[0] for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
-            self.assertLessEqual(names, {'argparse', 'calendar', 'json', 'math', 'statistics', 'sys', 'time', 'urllib', 'concurrent', 'email'})
             called = {n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
-            self.assertFalse(called & {'open', 'eval', 'exec', 'compile', '__import__', 'input'})
-            self.assertLess(len(code), 24_000)
-            self.assertNotRegex(code + (path.parent.parent / 'SKILL.md').read_text(), r'BinaryLab|/Users/|@[a-z]+\.')
+            allowed = {'argparse', 'calendar', 'concurrent', 'datetime', 'email', 'hashlib', 'json', 'math', 'operator', 'random', 're', 'statistics', 'sys', 'time', 'urllib', 'xml'}
+            if skill == 'connect-exchange':     # The only script that has both a file and the network.
+                allowed |= {'hmac', 'os', 'pathlib', 'stat'}
+            elif 'sources' in spec:             # Network, no files.
+                self.assertNotIn('open', called, skill)
+            else:                               # Files, no network.
+                self.assertNotIn('urllib', names, skill)
+                allowed |= {'pathlib'}
+            self.assertLessEqual(names, allowed, skill)
+            self.assertFalse(called & {'eval', 'exec', 'compile', '__import__', 'input'}, skill)
+            self.assertLess(len(code), 26_000, skill)
 
     def test_skill_files(self):
         for skill in REG['skills']:
@@ -299,7 +314,42 @@ class Repository(unittest.TestCase):
             head = re.match(r'---\nname: (.+)\ndescription: (.+)\n---\n', text)
             self.assertEqual(head[1], skill)
             self.assertLessEqual(len(head[2]), 1024)
+            self.assertNotIn(': ', head[2])      # Would end the text early for a YAML reader.
             self.assertFalse(any(n in head[2] for n in build.NAMES.values()))   # Editions differ in venues.
+            self.assertIn('## Requires', text)
+            for name in re.findall(r'`((?:[a-z]+-)+[a-z]+)`', text):
+                self.assertIn(name, set(REG['skills']) | {'trading-desk'}, f'{skill} names {name}')
+            for path in re.findall(r'<([a-z-]+)>/scripts/(\w+\.py)', text):
+                self.assertIn(path[1], REG['skills'][path[0]])
+
+    def test_commands_in_the_instructions_parse(self):
+        """Every example command is accepted by the script it names."""
+        seen = 0
+        for skill in REG['skills']:
+            text = (ROOT / 'skills' / skill / 'SKILL.md').read_text()
+            for block in re.findall(r'```bash\n(.*?)```', text, re.S):
+                for command in re.split(r'\n|\s\|\s|\s&(?:\s|$)', block.replace('\\\n', ' ')):
+                    m = re.match(r'\s*python3 (?:(?:<([a-z-]+)>|\$S/([a-z-]+))/)?scripts/(\w+)\.py (.*)', command)
+                    if not m:
+                        continue
+                    module, args = load(ROOT / 'skills' / (m[1] or m[2] or skill) / 'scripts' / f'{m[3]}.py'), shlex.split(m[4].split('>')[0] if '"' not in m[4] else re.sub(r'> trading-desk/\S+', '', m[4]))
+                    class Parsed(Exception):
+                        pass
+                    real = module.argparse.ArgumentParser.parse_args
+
+                    def parse(self, argv=None):
+                        real(self, argv)
+                        raise Parsed
+                    with unittest.mock.patch.object(module.argparse.ArgumentParser, 'parse_args', parse), self.assertRaises(Parsed, msg=command):
+                        module.main(args)
+                    seen += 1
+        self.assertGreater(seen, 25)
+
+    def test_shipped_text_is_clean(self):
+        for skill in REG['skills']:
+            for name, text in build.packed(build.render(REG, skill, list(build.NAMES))).items():
+                self.assertNotRegex(text, r'BinaryLab|/Users/|@[a-z]+\.', f'{skill}/{name}')
+                self.assertNotRegex(text, r'<!-- (>>> |<<< )?(' + '|'.join(build.NAMES) + ') -->', f'{skill}/{name}')
 
     def test_paid_edition(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -314,23 +364,25 @@ class Repository(unittest.TestCase):
                 build.ROOT = root
                 with contextlib.redirect_stdout(io.StringIO()):
                     self.assertEqual(build.main(['--zip', '--for-sale']), 1)
-                    self.assertFalse(list(root.glob('dist/for-sale/*.zip')))
+                    blocked = {'connect-exchange', 'perp-market-data', 'prediction-market-data'}   # Every source of these is "no" or "unknown".
+                    self.assertEqual({f.stem for f in root.glob('dist/for-sale/*.zip')}, set(REG['skills']) - blocked)
                     reg = build.registry()
                     for v in ('hyperliquid', 'polymarket'):
                         reg['licences'][v]['paid_product'] = 'yes'
                     (root / 'standard/sources.json').write_text(json.dumps(reg))
                     self.assertEqual(build.main(['--zip', '--for-sale']), 0)
-                for skill, spec in reg['skills'].items():
-                    with zipfile.ZipFile(root / f'dist/for-sale/{skill}.zip') as z:
-                        self.assertEqual(sorted(z.namelist()), [f'{skill}/SKILL.md', f'{skill}/scripts/{spec["script"]}'])
-                        for name in z.namelist():
-                            text = z.read(name).decode()
-                            self.assertNotRegex(text, r'(?i)binance|kalshi|predict_fun')
-                            self.assertNotRegex(text, r'<!-- (hyperliquid|polymarket) -->')
-                        z.extractall(root / 'out')
-                sold = load(root / 'out/perp-market-data/scripts/perp.py'), load(root / 'out/prediction-market-data/scripts/prediction.py')
-                self.assertEqual([m.VENUES for m in sold], [('hyperliquid',), ('polymarket',)])
-                self.assertEqual([list(m.ADAPTERS) for m in sold], [['hyperliquid'], ['polymarket']])
+                with zipfile.ZipFile(root / f'dist/for-sale/{build.PACK}.zip') as z:
+                    self.assertEqual({n.split('/')[0] for n in z.namelist()}, set(reg['skills']))
+                    for name in z.namelist():
+                        text = z.read(name).decode()
+                        self.assertNotRegex(text, r'(?i)binance|kalshi|predict_fun|cointelegraph|cnbc|decrypt\b', name)
+                        self.assertNotIn('<!-- binance', text)
+                    z.extractall(root / 'out')
+                sold = {s: load(root / f'out/{s}/scripts/{f}.py') for s, f in (('perp-market-data', 'perp'), ('prediction-market-data', 'prediction'), ('connect-exchange', 'account'), ('market-brief', 'brief'))}
+                self.assertEqual({s: m.VENUES for s, m in sold.items()}, {'perp-market-data': ('hyperliquid',), 'prediction-market-data': ('polymarket',), 'connect-exchange': ('hyperliquid', 'polymarket'), 'market-brief': ('fed', 'ecb')})
+                self.assertEqual(list(sold['connect-exchange'].ADAPTERS), ['hyperliquid', 'polymarket'])
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(sold['connect-exchange'].main(['setup']), 0)
             finally:
                 build.ROOT = saved
 

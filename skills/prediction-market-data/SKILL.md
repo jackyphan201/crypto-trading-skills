@@ -12,9 +12,10 @@ Get prediction market numbers from `scripts/prediction.py`. Do not call a venue 
 ```bash
 python3 scripts/prediction.py snapshot --asset BTC --frame 15m --budget 10
 python3 scripts/prediction.py results --asset BTC --frame 15m --limit 24
+python3 scripts/prediction.py watch --asset BTC --frame 5m --every 5 --for 240
 ```
 
-Choose a venue with `--venue`. Frames differ by venue, and the script names the valid ones if you pick a wrong one.
+Choose a venue with `--venue`. Frames differ by venue, and the script names the valid ones if you pick a wrong one. `watch` prints one snapshot per line until the time is over and is made for a pipe, for example into `trade-watch`. `--path` adds the price path of the last minutes to a snapshot, which `session-signals` needs.
 
 ## What `snapshot` returns
 
@@ -53,7 +54,7 @@ Exit codes: 0 usable, 2 wrong arguments, 3 the venue asked to stop, 4 nothing us
 |---|---|---|---|
 | Session, target price, status | `binance.prediction.session` | `polymarket.prediction.session` | `kalshi.prediction.sessions` |
 | Order book of each side | `binance.prediction.book` | `polymarket.prediction.book` | `kalshi.prediction.book` |
-| Live price of the settlement feed | `binance.prediction.price` | not published | not published |
+| Live price of the settlement feed | `binance.prediction.price` | not offered | not offered |
 | Taker fee | `binance.prediction.session` | `polymarket.prediction.session` | `kalshi.prediction.series` |
 | Past results | `binance.prediction.results` | `polymarket.prediction.session` | `kalshi.prediction.sessions` |
 <!-- <<< endpoints -->

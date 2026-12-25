@@ -1,41 +1,128 @@
-# Market API skills
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/hero-dark.svg">
+    <img src="docs/img/hero-light.svg" width="900" alt="Up costs 62 cents. The market says 61.0%, break-even is 62.8%, the forecast says 65.2%, so enter at 62 cents or less. Example with made-up prices.">
+  </picture>
+</p>
 
-Agent skills that read public market data the same way for every venue, plus the standard they follow.
+# Trading Desk
 
-| Skill | Reads | Venues |
+Eleven agent skills for crypto up/down markets and perps. Ask Claude whether a trade is worth its price, get the highest price you should pay, and find out later whether the call was any good.
+
+[![test](https://github.com/jackyphan201/market-api-skills/actions/workflows/test.yml/badge.svg)](https://github.com/jackyphan201/market-api-skills/actions/workflows/test.yml)
+
+Works with Binance, Hyperliquid, Polymarket and Kalshi. Plain Python, nothing to `pip install`, no key needed for market data. It can't place an order.
+
+[Install](#install) · [One session](#one-session-start-to-finish) · [The eleven](#the-eleven) · [Does it make money?](#does-it-make-money) · [Tiếng Việt](docs/HUONG-DAN.md)
+
+## Install
+
+```bash
+git clone https://github.com/jackyphan201/market-api-skills.git
+mkdir -p ~/.claude/skills && cp -R market-api-skills/skills/* ~/.claude/skills/
+```
+
+Start a new Claude Code session and type:
+
+```text
+Run the trading desk on this 5-minute BTC session. Paper trade, $10.
+```
+
+You need Python 3.9 or later.
+
+## One session, start to finish
+
+The prices here are invented. The arithmetic is what the scripts return for them.
+
+```text
+You      BTC, this 5-minute session. Is Up worth 62 cents?
+
+Claude   Up 65.2%, the market says 61.0%. Untested.
+
+         For      buyers lead the last five minutes (flow 0.22), price up 2.4 bp in 30 s
+         Against  the price crossed the target only 51 s ago
+         Cancel   if it falls 4 bp below the target
+
+         ENTER at 62 cents or less. $10 buys 15.9 shares.
+         With the fee you need 62.8% to break even. The most you can lose is $10.
+
+         Paper trade saved. I'll score it when the session ends.
+```
+
+At 63 cents the answer would have been WAIT, with the price that would change it. Then you can say "tell me when to get in", and `trade-watch` speaks up when the price fits or the idea falls apart.
+
+## The eleven
+
+| Skill | Say something like | You get |
 |---|---|---|
-| [perp-market-data](skills/perp-market-data/SKILL.md) | Mark, index, funding, open interest, order book, price impact, candles, momentum | Binance, Hyperliquid |
-| [prediction-market-data](skills/prediction-market-data/SKILL.md) | Session, target, books of both sides, fee, break-even win rate, past results | Binance, Polymarket, Kalshi |
+| [trading-desk](skills/trading-desk/SKILL.md) | "Run the whole thing" | The other ten, in the right order, on the clock of the session |
+| [market-brief](skills/market-brief/SKILL.md) | "What's moving BTC today?" | Headlines from six feeds, sorted by relevance, with source and age |
+| [perp-market-data](skills/perp-market-data/SKILL.md) | "What would a $50k market buy cost me?" | Price impact, funding, open interest, order book, candles |
+| [prediction-market-data](skills/prediction-market-data/SKILL.md) | "What are the odds right now?" | Target, both order books, fee, break-even rate, past results |
+| [session-signals](skills/session-signals/SKILL.md) | "What do the indicators say?" | RSI, MACD, ADX and the rest, counted as one vote per family |
+| [forecast](skills/forecast/SKILL.md) | "Up or Down?" | A direction or a Skip, the case against, and what would cancel it |
+| [trade-advisor](skills/trade-advisor/SKILL.md) | "Is it worth 62 cents?" | ENTER, WAIT or SKIP, the highest price, the size, the most you can lose |
+| [trade-watch](skills/trade-watch/SKILL.md) | "Tell me when to get in" | Silence until a price, a stop, a target or a cancel condition is hit |
+| [trade-journal](skills/trade-journal/SKILL.md) | "Are my calls any good?" | Hit rate next to break-even rate, profit after costs, odds of plain luck |
+| [strategy-check](skills/strategy-check/SKILL.md) | "Did buying RSI under 30 ever work?" | A backtest against random entries, with the newest data sealed |
+| [connect-exchange](skills/connect-exchange/SKILL.md) | "Show me my positions" | Your open positions and fills, read-only |
 
-Both need Python 3.9 or later and nothing else. They use public data only, need no key, and cannot place orders.
+Use one alone or let `trading-desk` run the chain:
 
-- [standard/STANDARD.md](standard/STANDARD.md): the rules every skill follows, and where venues differ
-- [docs/ENDPOINTS.md](docs/ENDPOINTS.md): which endpoint to call for each need, with parameters, limits and data terms
-- [docs/HUONG-DAN.md](docs/HUONG-DAN.md): guide in Vietnamese
-
-## Try it
-
-```bash
-python3 skills/perp-market-data/scripts/perp.py snapshot --venue hyperliquid --symbol BTC
-python3 skills/prediction-market-data/scripts/prediction.py snapshot --venue binance --frame 5m
+```mermaid
+flowchart LR
+  data[market data] --> signals[session-signals] --> forecast --> advisor[trade-advisor]
+  forecast -- locked before the result --> journal[trade-journal]
+  advisor -- WAIT --> watch[trade-watch]
+  advisor -- ENTER --> journal
+  watch --> journal
 ```
 
-## Install in Claude Code
+## Does it make money?
 
-Unpack a ZIP from `dist/personal` into `~/.claude/skills/`, or copy a folder from `skills/` there.
+We don't know. The forecast method has not been shown to beat the market, and every forecast it makes says `"tested": false`.
 
-## Build, test and pack
+The journal is there to find out. It locks each forecast before the result exists, and a line edited later breaks the chain. At prices around 62 cents you need roughly 4,600 trades before a 2-cent edge stands out from luck, so expect to read "Not enough data" for a long time.
+
+## What it won't do
+
+- Place, change or close an order. You do that at the exchange.
+- Use an API key that can trade, transfer or withdraw.
+- Fill in a number it could not read. Stale or doubtful values come back empty, with the reason.
+- Forecast the same session twice because the price moved.
+- Suggest a bigger stake after a loss.
+
+`trade-watch` runs only while your Claude session and your computer are on. A stop that has to hold belongs at the exchange.
+
+## Your account (optional)
+
+Say "connect my exchange" and Claude walks you through it. For Binance you create a key with only **Enable Reading** ticked and paste it into a private file on your own computer. Don't paste it into the chat. Hyperliquid and Polymarket need only your public address.
+
+Binance files its prediction accounts under a trading permission, so a read-only key may not see those positions. We haven't tested this with a real key. If it fails, record those trades in the journal.
+
+## Which venue does what
+
+| | Binance | Hyperliquid | Polymarket | Kalshi |
+|---|---|---|---|---|
+| Up/down sessions | 5m, 15m, 1h, 1d | | 5m, 15m | 15m |
+| Perps | ✓ | ✓ | | |
+| Your positions | read-only key | public address | public address | |
+
+The same five minutes can end Up on one venue and Down on another, because they settle on different price feeds. [STANDARD.md](standard/STANDARD.md#6-where-venues-differ) lists the differences, and [ENDPOINTS.md](docs/ENDPOINTS.md) lists every address the skills call.
+
+## Change it, test it, pack it
+
+Edit `core/`, `standard/sources.json` or a skill, then:
 
 ```bash
-python3 tools/build.py                    # copy the core and the endpoints into each skill
-python3 -m unittest discover tests        # offline
-python3 tests/live.py                     # calls every endpoint once
-python3 tools/build.py --zip              # dist/personal, every venue, for your own use
-python3 tools/build.py --zip --for-sale   # dist/for-sale, only venues cleared for a paid product
+python3 tools/build.py                    # copy the shared parts into each skill
+python3 -m unittest discover tests        # offline, about two seconds
+python3 tests/live.py                     # call every endpoint once
+python3 tools/build.py --zip              # one ZIP per skill and one for the pack
 ```
 
-## Before you sell or share a skill
+**Selling it?** Run `python3 tools/build.py --zip --for-sale`, which leaves out every source whose terms don't allow a paid product. As of 25 December 2026 that removes all four venues, so get written permission first and record it in `standard/sources.json`. The [standard](standard/STANDARD.md#9-selling-a-skill) has the details.
 
-The for-sale build packs a venue only if `paid_product` is `yes` in `standard/sources.json`. On 2026-12-25 no venue had that status: Binance and Kalshi are `no`, Hyperliquid and Polymarket are `unknown`. Get written permission, record it there, and build again. The packed files then contain no code or name of the venues left out.
+## Not financial advice
 
-This project is not affiliated with or endorsed by any venue. It reports market data and gives no trading advice.
+These skills do arithmetic on public prices. They don't know your situation, and you can lose everything you put into a trade. No exchange or news source named here is affiliated with this project or endorses it.

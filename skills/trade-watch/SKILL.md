@@ -1,0 +1,61 @@
+---
+name: trade-watch
+description: Watch a planned entry or an open trade and speak up only when something needs a decision. Reports when the price fits the plan, when a cancel condition comes true, when a stop or target is reached, when time runs out, and when the data stops coming. Use it when the user says watch this, tell me when to get in, keep an eye on my position, or warn me if it turns.
+---
+
+# Trade watch
+
+The script reads a stream of snapshots and stays quiet until something changes. It ends at the first event that needs a decision, so run it in the background and you are told the moment it ends. It places and closes nothing.
+
+## Wait for an entry
+
+Needs `advice.json` from `trade-advisor` with `ENTER` or `WAIT`. Use the same venue, coin, frame and budget as the advice:
+
+```bash
+python3 <prediction-market-data>/scripts/prediction.py watch --asset BTC --frame 5m --budget 10 --every 5 --for 240 \
+  | python3 scripts/watch.py trading-desk/advice.json
+```
+
+## Watch an open trade
+
+With the plan, so its cancel conditions, stop and target apply:
+
+```bash
+python3 <perp-market-data>/scripts/perp.py watch --symbol BTC --every 10 --for 3600 \
+  | python3 scripts/watch.py trading-desk/advice.json --open --size 0.08 --paid 50459.1
+```
+
+Without a plan, for a trade the user opened alone or one that `connect-exchange` found:
+
+```bash
+python3 <prediction-market-data>/scripts/prediction.py watch --asset BTC --frame 15m --every 5 --for 900 \
+  | python3 scripts/watch.py --open --kind prediction --side Up --size 16 --paid 0.61 --cancel "gap_bp < -5"
+```
+
+`--beat 60` adds a line every 60 seconds even when nothing changes.
+
+## Events
+
+| Event | What to do |
+|---|---|
+| `ENTRY` | Tell the user at once, with `fill.price` and the seconds left. The price can be gone in a moment |
+| `CANCELLED` | The idea is over. Say which condition came true. For an open trade, show `unrealized` and let the user decide. If they close it, record it with `trade-journal close` |
+| `STOP`, `TARGET` | The mark price reached the level. The script has not closed anything |
+| `TOO_LATE`, `SESSION_OVER`, `EXPIRED` | Settle it in `trade-journal` |
+| `BLIND` | Values are missing, so nobody is watching right now. Say so |
+| `STREAM_ENDED` | The time given by `--for` is over. Ask whether to go on, or start again if the user already asked for that |
+| `WAITING`, `WATCHING`, `THIN`, `STILL` | Status. No need to interrupt the user |
+
+## Be honest about the limits
+
+Tell the user these before the first watch:
+
+- It runs only while this session and this computer are on. Sleep mode stops it.
+- It looks every few seconds. `longest_gap_s` is the longest time it saw nothing, and a price can touch a stop inside that gap.
+- It is a reminder, not a stop order. A stop that has to hold belongs at the exchange.
+
+Never say you are watching unless the command is running.
+
+## Requires
+
+Python 3.9 or later. The script itself uses no network and no key. The market data skill at the front of the pipe makes the calls.

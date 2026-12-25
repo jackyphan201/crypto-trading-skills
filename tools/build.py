@@ -3,7 +3,7 @@
 python3 tools/build.py                    write the generated parts
 python3 tools/build.py --check            fail if a generated part is out of date
 python3 tools/build.py --zip              pack every venue into dist/personal
-python3 tools/build.py --zip --for-sale   pack only the venues whose terms allow a paid product, into dist/for-sale
+python3 tools/build.py --zip --for-sale   pack only what the terms allow in a paid product, into dist/for-sale
 """
 import argparse, ast, json, re, sys, zipfile
 from pathlib import Path
@@ -11,12 +11,20 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CODE = re.compile(r'(# >>> shared core[^\n]*\n).*?(# <<< shared core\n)', re.S)
 TABLE = re.compile(r'(<!-- >>> endpoints[^\n]*\n).*?(<!-- <<< endpoints -->\n)', re.S)
-NAMES = dict(binance='Binance', hyperliquid='Hyperliquid', polymarket='Polymarket', kalshi='Kalshi')
-RUNTIME = ('url', 'body', 'max_age')   # What a script needs. The rest of the registry is documentation.
+NAMES = dict(binance='Binance', hyperliquid='Hyperliquid', polymarket='Polymarket', kalshi='Kalshi', fed='Federal Reserve', ecb='ECB', cnbc='CNBC',
+             un='UN News', cointelegraph='Cointelegraph', decrypt='Decrypt')
+KINDS = (('perp', 'Perpetual futures'), ('prediction', 'Prediction markets'), ('account', 'Your own account'), ('news', 'News'))
+RUNTIME = ('url', 'body', 'max_age', 'text', 'topic')   # What a script needs. The rest of the registry is documentation.
+PACK = 'trading-desk-pack'
 
 
 def registry():
     return json.loads((ROOT / 'standard/sources.json').read_text())
+
+
+def kind_of(reg, skill):
+    """The kind of source a skill reads, or None for one that never uses the network."""
+    return next((s['sources'] for s in reg['skills'][skill].values() if 'sources' in s), None)
 
 
 def venues_of(reg, kind):
@@ -29,37 +37,59 @@ def endpoints(reg, kind, venues):
     return {k: v for k, v in reg['sources'].items() if k.split('.')[0] in venues and (k.split('.')[1] == kind or k in named)}
 
 
-def core(reg, kind, venues):
-    use = endpoints(reg, kind, venues)
-    hosts = {v['url'].split('/')[2] for v in use.values()}
-    lines = [(ROOT / 'core/common.py').read_text().rstrip(), '', '',
-             f'VENUES = {tuple(venues)!r}',
-             f'LICENCES = {({k: reg["licences"][k]["paid_product"] for k in venues})!r}',
-             f'HOSTS = {({k: v for k, v in reg["hosts"].items() if k in hosts})!r}',
-             'SOURCES = {']
-    lines += [f'    {k!r}: {({f: v[f] for f in RUNTIME if f in v})!r},' for k, v in use.items()]
-    return '\n'.join(lines + ['}']) + '\n'
+def core(reg, spec, venues):
+    """The modules a script asks for as one block of code, with their imports merged on top."""
+    plain, special, bodies = set(), [], []
+    for name in spec['core']:
+        head, body = [], (ROOT / f'core/{name}.py').read_text().splitlines()
+        while body and (not body[0] or body[0].startswith(('import ', 'from '))):
+            head.append(body.pop(0))
+        for line in filter(None, head):
+            if line.startswith('import ') and '.' not in line:
+                plain |= set(line[7:].split(', '))
+            elif line not in special:
+                special.append(line)
+        bodies.append('\n'.join(body).rstrip())
+    parts = ['\n'.join(['import ' + ', '.join(sorted(plain))] + special)] + bodies
+    if 'sources' in spec:
+        use = endpoints(reg, spec['sources'], venues)
+        hosts = {v['url'].split('/')[2] for v in use.values()}
+        parts.append('\n'.join([
+            f'VENUES = {tuple(venues)!r}',
+            f'LICENCES = {({k: reg["licences"][k]["paid_product"] for k in venues})!r}',
+            f'HOSTS = {({k: v for k, v in reg["hosts"].items() if k in hosts})!r}',
+            'SOURCES = {', *(f'    {k!r}: {({f: v[f] for f in RUNTIME if f in v})!r},' for k, v in use.items()), '}']))
+    return '\n\n\n'.join(parts) + '\n'
 
 
 def table(reg, kind, venues):
+    if len(venues) > 4 or kind == 'news':
+        rows = ['| Topic | Sources |', '|---|---|']
+        for need, *found in reg['needs'][kind]:
+            use = [f'{NAMES[x.split(".")[0]]} (`{x}`)' for x in found if x and x.split('.')[0] in venues]
+            rows += [f'| {need} | {", ".join(use)} |'] if use else []
+        return '\n'.join(rows) + '\n'
     rows = ['| Need | ' + ' | '.join(NAMES[v] for v in venues) + ' |', '|---' * (len(venues) + 1) + '|']
     for need, *found in reg['needs'][kind]:
-        by = {x.split('.')[0]: x for x in found if x}
-        rows.append(f'| {need} | ' + ' | '.join(f'`{by[v]}`' if v in by else 'not published' for v in venues) + ' |')
+        by = {x.split('.')[0]: x for x in found if x and x.split('.')[0] in venues}
+        if by:
+            rows.append(f'| {need} | ' + ' | '.join(f'`{by[v]}`' if v in by else 'not offered' for v in venues) + ' |')
     return '\n'.join(rows) + '\n'
 
 
 def catalogue(reg):
     """docs/ENDPOINTS.md: the whole registry in readable form."""
     out = ['# Endpoints', '', 'Generated from `standard/sources.json` by `python3 tools/build.py`. Do not edit this file.', '',
-           f'Every endpoint below was called without a key on {reg["checked"]} and returned the fields listed.', '']
-    for kind, title in (('perp', 'Perpetual futures'), ('prediction', 'Prediction markets')):
+           f'Checked on {reg["checked"]}. Every endpoint without a key was called and returned the fields listed. The endpoints that need a key were read in the official client library of the venue and answered "key missing", which shows that they exist. They were not called with a real key.', '']
+    for kind, title in KINDS:
         venues = venues_of(reg, kind)
         out += [f'## {title}', '', table(reg, kind, venues)]
         for k, v in endpoints(reg, kind, venues).items():
             out += [f'### `{k}`', '', f'- Call: `{"POST" if "body" in v else "GET"} {v["url"]}`']
             if 'body' in v:
                 out.append(f'- Body: `{json.dumps(v["body"])}`')
+            if v.get('key'):
+                out.append('- Needs a signed request with your own read-only key')
             out += ['- Fields used: ' + ', '.join(f'`{x}`' for x in v['gives']), f'- Request cost: {v["weight"]}',
                     f'- Oldest answer accepted: {v["max_age"]} s' if 'max_age' in v else '- Oldest answer accepted: no limit of its own, see the rules in `STANDARD.md`']
             if 'cache' in v:
@@ -67,7 +97,7 @@ def catalogue(reg):
             if v['status'] == 'website':
                 out.append('- Not a documented API. It serves the public website of the venue and can change without notice.')
             out.append('')
-    out += ['## May a paid product use the data?', '', '| Venue | Answer | Why | How this was checked | Terms |', '|---|---|---|---|---|']
+    out += ['## May a paid product use the data?', '', '| Source | Answer | Why | How this was checked | Terms |', '|---|---|---|---|---|']
     out += [f'| {NAMES[k]} | {v["paid_product"]} | {v["summary"]} | {v["basis"]} | {v["terms"]} |' for k, v in reg['licences'].items()]
     return '\n'.join(out) + '\n'
 
@@ -81,27 +111,43 @@ def without(code, dropped):
     return ''.join(lines)
 
 
+def tagged(text, dropped):
+    """Remove the lines and sections of a SKILL.md that are tagged for a venue an edition leaves out."""
+    for v in dropped:
+        text = re.sub(rf'<!-- >>> {v} -->\n.*?<!-- <<< {v} -->\n', '', text, flags=re.S)
+        text = ''.join(l for l in text.splitlines(keepends=True) if f'<!-- {v} -->' not in l)
+    return text
+
+
 def render(reg, skill, venues=None):
-    """The files of one skill as {path in the skill: text}."""
-    kind, script = reg['skills'][skill]['sources'], reg['skills'][skill]['script']
-    everyone = venues_of(reg, kind)
-    venues = everyone if venues is None else [v for v in everyone if v in venues]
-    folder = ROOT / 'skills' / skill
-    code = (folder / 'scripts' / script).read_text()
-    code = without(CODE.sub(lambda m: m[1] + core(reg, kind, venues) + m[2], code), set(everyone) - set(venues))
+    """The files of one skill as {path in the skill: text}. `venues` limits an edition to these sources."""
+    folder, kind = ROOT / 'skills' / skill, kind_of(reg, skill)
+    everyone = venues_of(reg, kind) if kind else []
+    keep = everyone if venues is None else [v for v in everyone if v in venues]
+    files = {}
+    for script, spec in reg['skills'][skill].items():
+        code = (folder / 'scripts' / script).read_text()
+        files[f'scripts/{script}'] = without(CODE.sub(lambda m: m[1] + core(reg, spec, keep) + m[2], code), set(everyone) - set(keep))
     text = (folder / 'SKILL.md').read_text()
-    text = TABLE.sub(lambda m: m[1] + table(reg, kind, venues) + m[2], text)
-    if venues != everyone:
-        # Lines tagged for a venue leave with it. The tags themselves never ship.
-        text = ''.join(l for l in text.splitlines(keepends=True) if not any(f'<!-- {v} -->' in l for v in everyone if v not in venues))
-    return {'SKILL.md': text, f'scripts/{script}': code}
+    if kind:
+        text = TABLE.sub(lambda m: m[1] + table(reg, kind, keep) + m[2], text)
+    files['SKILL.md'] = text if venues is None else tagged(text, [v for v in NAMES if v not in venues])
+    return files
 
 
 def packed(files):
-    text = files['SKILL.md']
-    for name in NAMES:
-        text = text.replace(f' <!-- {name} -->', '')
-    return files | {'SKILL.md': text}
+    """What ships. The venue tags are only for this tool."""
+    text = re.sub(rf'<!-- (?:>>>|<<<) (?:{"|".join(NAMES)}) -->\n| <!-- (?:{"|".join(NAMES)}) -->', '', files['SKILL.md'])
+    return dict(files, **{'SKILL.md': text})
+
+
+def write_zip(target, skills):
+    with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED) as z:
+        for skill, files in skills.items():
+            for name, text in sorted(files.items()):
+                info = zipfile.ZipInfo(f'{skill}/{name}', (2026, 1, 1, 0, 0, 0))   # Fixed date: same input, same bytes.
+                info.compress_type = zipfile.ZIP_DEFLATED
+                z.writestr(info, text)
 
 
 def main(argv=None):
@@ -110,7 +156,7 @@ def main(argv=None):
     p.add_argument('--zip', action='store_true')
     p.add_argument('--for-sale', action='store_true')
     a = p.parse_args(argv)
-    reg, stale, refused = registry(), [], 0
+    reg, stale = registry(), []
     files = {f'skills/{skill}/{name}': text for skill in reg['skills'] for name, text in render(reg, skill).items()}
     for name, text in {**files, 'docs/ENDPOINTS.md': catalogue(reg)}.items():
         path = ROOT / name
@@ -126,25 +172,27 @@ def main(argv=None):
         return 0
     out = ROOT / 'dist' / ('for-sale' if a.for_sale else 'personal')
     out.mkdir(parents=True, exist_ok=True)
-    for skill, spec in reg['skills'].items():
-        venues = venues_of(reg, spec['sources'])
-        target = out / f'{skill}.zip'
-        if a.for_sale:
-            for v in venues:
-                if reg['licences'][v]['paid_product'] != 'yes':
-                    print(f'{skill}: {NAMES[v]} left out, paid_product is "{reg["licences"][v]["paid_product"]}"')
-            venues = [v for v in venues if reg['licences'][v]['paid_product'] == 'yes']
-            if not venues:
-                print(f'{skill}: not packed, no venue is cleared for a paid product yet')
-                target.unlink(missing_ok=True)
-                refused = 1
-                continue
-        with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED) as z:
-            for name, text in packed(render(reg, skill, venues)).items():
-                info = zipfile.ZipInfo(f'{skill}/{name}', (2026, 1, 1, 0, 0, 0))   # Fixed date: same input, same bytes.
-                info.compress_type = zipfile.ZIP_DEFLATED
-                z.writestr(info, text)
-        print(f'{target.relative_to(ROOT)}  {target.stat().st_size} bytes  {", ".join(venues)}')
+    for old in out.glob('*.zip'):   # Files of an earlier build, made by this tool.
+        old.unlink()
+    allowed = [k for k, v in reg['licences'].items() if v['paid_product'] == 'yes'] if a.for_sale else list(NAMES)
+    ship, refused = {}, 0
+    for skill in reg['skills']:
+        kind = kind_of(reg, skill)
+        everyone = venues_of(reg, kind) if kind else []
+        left = [f'{NAMES[v]} ({reg["licences"][v]["paid_product"]})' for v in everyone if v not in allowed]
+        if everyone and len(left) == len(everyone):
+            print(f'{skill}: not packed, no source is cleared for a paid product yet: {", ".join(left)}')
+            refused = 1
+            continue
+        if left:
+            print(f'{skill}: left out {", ".join(left)}')
+        ship[skill] = packed(render(reg, skill, allowed))
+    for name, skills in [*((k, {k: v}) for k, v in ship.items()), *([(PACK, ship)] if not refused else [])]:
+        target = out / f'{name}.zip'
+        write_zip(target, skills)
+        print(f'{target.relative_to(ROOT)}  {target.stat().st_size} bytes')
+    if refused:
+        print(f'{PACK}: not packed, some of its skills are missing')
     return refused
 
 

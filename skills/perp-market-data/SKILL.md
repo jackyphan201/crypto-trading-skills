@@ -13,9 +13,10 @@ Get perp numbers from `scripts/perp.py`. Do not call a venue yourself and do not
 python3 scripts/perp.py snapshot --symbol BTC --notional 1000
 python3 scripts/perp.py candles --symbol ETH --interval 5m --limit 200
 python3 scripts/perp.py funding --symbol BTC --limit 30
+python3 scripts/perp.py watch --symbol BTC --every 10 --for 600
 ```
 
-Choose a venue with `--venue`. `--symbol` is the base coin. `--interval` is one of 1m, 5m, 15m, 30m, 1h, 4h, 1d. `--limit` goes up to 1000.
+Choose a venue with `--venue`. `--symbol` is the base coin. `--interval` is one of 1m, 5m, 15m, 30m, 1h, 4h, 1d. `--limit` goes up to 10000, and a venue may keep fewer. `watch` prints one snapshot per line until the time is over and is made for a pipe, for example into `trade-watch`.
 
 ## What `snapshot` returns
 
@@ -54,10 +55,10 @@ Exit codes: 0 usable, 2 wrong arguments, 3 the venue asked to stop, 4 nothing us
 | Mark price, index price, funding rate | `binance.perp.mark` | `hyperliquid.perp.context` |
 | Funding history and interval | `binance.perp.funding` | `hyperliquid.perp.funding` |
 | Open interest now | `binance.perp.oi` | `hyperliquid.perp.context` |
-| Open interest one hour ago | `binance.perp.oi_history` | not published |
+| Open interest one hour ago | `binance.perp.oi_history` | not offered |
 | Order book | `binance.perp.book` | `hyperliquid.perp.book` |
 | Candles | `binance.perp.candles` | `hyperliquid.perp.candles` |
-| Spot order book, for the basis | `binance.spot.book` | not published |
+| Spot order book, for the basis | `binance.spot.book` | not offered |
 <!-- <<< endpoints -->
 
 `paid_product` in the output says whether the venue's terms allow its data in a paid product: `yes`, `no` or `unknown`.

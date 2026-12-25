@@ -1,17 +1,31 @@
 """Crypto up/down prediction markets in one format for every venue. Reads public data only: no key, no account, no orders."""
+import argparse, calendar
 # >>> shared core, written by tools/build.py, do not edit here
-import argparse, calendar, json, math, statistics, sys, time
+import json, math, sys, time
 import urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from email.utils import parsedate_to_datetime
 
+
+class Missing(Exception):
+    """A value that is absent or cannot be trusted."""
+
+
+def need(ok, why):
+    if not ok:
+        raise Missing(why)
+
+
+def say(out, usable=True, limited=False):
+    """Print the answer with one top-level field per line, and return the exit code."""
+    text = lambda v: json.dumps(v, allow_nan=False, ensure_ascii=False)
+    print('{' + ',\n '.join(f'{text(k)}: {text(v)}' for k, v in out.items()) + '}')
+    return 0 if usable else 3 if limited else 4
+
+
 BLOCKED = (403, 418, 429)
 MIN_WAIT = 120      # Seconds to stay away after a venue says stop.
 CLOCK_SLACK = 5     # A time stamp this far in the future means a wrong clock, not fresh data.
-
-
-class Missing(Exception):
-    """The venue did not give this value in a form that can be trusted."""
 
 
 class Limited(Missing):
@@ -34,9 +48,9 @@ class Reader:
         self.opener, self.clock = opener, clock
         self.held, self.busy, self.used, self.missing = {}, {}, {}, []
 
-    def call(self, source, **values):
+    def call(self, source, _head=None, _query='', **values):
         s = SOURCES[source]
-        url = s['url'].format_map({k: urllib.parse.quote(str(v), safe='') for k, v in values.items()})
+        url = s['url'].format_map({k: urllib.parse.quote(str(v), safe='') for k, v in values.items()}) + _query
         host = urllib.parse.urlsplit(url).hostname
         if self.held.get(host, 0) > self.clock():
             raise Limited('rate limited')
@@ -44,6 +58,7 @@ class Reader:
         head = {'Accept': 'application/json', 'User-Agent': 'market-data-skill/1.0'}
         if body:
             head['Content-Type'] = 'application/json'
+        head.update(_head or {})
         try:
             with self.opener(urllib.request.Request(url, data=body, headers=head), timeout=8) as r:
                 raw, seen = r.read(), r.headers
@@ -51,7 +66,11 @@ class Reader:
             if e.code in BLOCKED:
                 self.held[host] = self.clock() + self.wait(e.headers.get('Retry-After'))
                 raise Limited('rate limited') from None
-            raise Missing(f'HTTP {e.code}') from None
+            try:
+                code = json.loads(e.read(2000))['code']   # The number only. A message can hold an IP address.
+            except (ValueError, KeyError, TypeError):
+                code = None
+            raise Missing(f'HTTP {e.code}' + (f' ({code})' if isinstance(code, int) else '')) from None
         except OSError as e:
             raise Missing('network: ' + str(getattr(e, 'reason', e))[:80]) from None
         rule = HOSTS.get(host, {})
@@ -61,6 +80,8 @@ class Reader:
         # An Age header means a cache answered. The data is at least that old, whatever the clock says.
         age = seen.get('Age') or ''
         self.used[source] = round(self.clock() - int(age), 3) if age.isdigit() else self.used.get(source)
+        if s.get('text'):
+            return raw
         try:
             return json.loads(raw)
         except ValueError:
@@ -101,11 +122,16 @@ class Reader:
                     self.missing.append(dict(field=k, reason=f'unexpected answer ({type(e).__name__})'))
         return out
 
-    def footer(self, venue):
+    def again(self):
+        """Forget the last snapshot, but not a venue that asked us to stop."""
+        self.used, self.missing = {}, []
+        return self
+
+    def footer(self, *venues):
         now = self.clock()
         out = dict(missing=self.missing,
                    sources=[dict(id=k, ts=t, age_s=None if t is None else round(now - t, 1)) for k, t in sorted(self.used.items())],
-                   paid_product=LICENCES[venue])
+                   paid_product=LICENCES[venues[0]] if len(venues) == 1 else {v: LICENCES[v] for v in venues})
         if self.held:
             out['retry_after_s'] = round(max(self.held.values()) - now)
         if any(v > .6 for v in self.busy.values()):
@@ -121,11 +147,6 @@ def adapters():
     return {c.__name__.lower(): c for c in Venue.__subclasses__()}
 
 
-def need(ok, why):
-    if not ok:
-        raise Missing(why)
-
-
 def levels(rows, best_first):
     """Order book side as [[price, size]] with the best price first, whatever order the venue uses."""
     out = sorted(([float(p), float(q)] for p, q in rows), key=lambda x: x[0], reverse=best_first == 'high')
@@ -137,9 +158,58 @@ def not_crossed(asks, bids):
     need(not asks or not bids or asks[0][0] >= bids[0][0], 'order book is crossed')
 
 
-def say(out, usable=True, limited=False):
-    print(json.dumps(out, allow_nan=False, ensure_ascii=False, indent=1))
-    return 0 if usable else 3 if limited else 4
+def stream(take, every, seconds, clock=time.time, sleep=time.sleep):
+    """One compact snapshot per line until the time is up, for a program that reads them from a pipe."""
+    end = clock() + seconds
+    try:
+        while True:
+            at = clock()
+            out, held = take()
+            print(json.dumps(out, allow_nan=False, ensure_ascii=False, separators=(',', ':')), flush=True)
+            if held:
+                return 3
+            if at + every > end:
+                return 0
+            sleep(max(0, at + every - clock()))
+    except (BrokenPipeError, KeyboardInterrupt):   # The reader has what it wanted.
+        sys.stderr.close()
+        return 0
+
+
+# Fee per share at a price, before any rounding. Every venue charges the taker only.
+def fee_min(price, rate):
+    return rate * min(price, 1 - price)
+
+
+def fee_quadratic(price, rate):
+    return rate * price * (1 - price)
+
+
+FEES = dict(min=fee_min, quadratic=fee_quadratic)
+
+
+def cost(asks, budget, fee):
+    """Spend up to the budget through the visible asks, fee included. Average cost per share is the win rate needed."""
+    left, shares, raw, charged = budget, 0., 0., 0.
+    for p, q in asks:
+        if not 0 < p < 1:
+            continue
+        each = FEES[fee['model']](p, fee['rate'])
+        n = min(q, left / (p + each))
+        shares, raw, charged, left = shares + n, raw + n * p, charged + n * each, left - n * (p + each)
+        if left <= 1e-9:
+            break
+    if not shares:
+        return None
+    if 'rounding' in fee:
+        charged = math.ceil(charged * 100 - 1e-9) / 100
+    spent = raw + charged
+    return dict(shares=round(shares, 4), price=round(raw / shares, 6), fee=round(charged, 4), spent=round(spent, 4), breakeven=round(spent / shares, 6), covers_budget=left <= 1e-6)
+
+
+def implied(asks_up, asks_down):
+    """Chance of Up that the best asks of both sides imply."""
+    return round(min(.995, max(.005, (asks_up[0][0] + 1 - asks_down[0][0]) / 2)), 6) if asks_up and asks_down else None
 
 
 VENUES = ('binance', 'polymarket', 'kalshi')
@@ -164,18 +234,6 @@ STEP = {'5m': 300, '15m': 900, '1h': 3600, '1d': 86400}
 def iso(text):
     """Unix seconds of a time such as 2026-12-25T09:15:00Z."""
     return calendar.timegm(time.strptime(text[:19], '%Y-%m-%dT%H:%M:%S'))
-
-
-# Fee per share at a price, before any rounding. Every venue charges the taker only.
-def fee_min(price, rate):
-    return rate * min(price, 1 - price)
-
-
-def fee_quadratic(price, rate):
-    return rate * price * (1 - price)
-
-
-FEES = dict(min=fee_min, quadratic=fee_quadratic)
 
 
 class Binance(Venue):
@@ -225,7 +283,8 @@ class Binance(Venue):
         z = self.answer('binance.prediction.price', symbol=self.pair, timeframe=self.words[self.frame])
         need(z['symbol'] == self.pair, 'answer is for another asset')
         last = max(z['data'], key=lambda v: v['timestamp'])
-        return dict(last=float(last['price']), ts=self.r.fresh('binance.prediction.price', last['timestamp'] / 1000))
+        return dict(last=float(last['price']), ts=self.r.fresh('binance.prediction.price', last['timestamp'] / 1000),
+                    path=sorted([round(v['timestamp'] / 1000, 1), float(v['price'])] for v in z['data']))
 
     def results(self, count):
         z = self.answer('binance.prediction.results', symbol=self.pair, timeframe=self.words[self.frame])
@@ -339,31 +398,7 @@ class Kalshi(Venue):
 ADAPTERS = adapters()
 
 
-def cost(asks, budget, fee):
-    """Spend up to the budget through the visible asks, fee included. Average cost per share is the win rate needed."""
-    left, shares, raw, charged = budget, 0., 0., 0.
-    for p, q in asks:
-        if not 0 < p < 1:
-            continue
-        each = FEES[fee['model']](p, fee['rate'])
-        n = min(q, left / (p + each))
-        shares, raw, charged, left = shares + n, raw + n * p, charged + n * each, left - n * (p + each)
-        if left <= 1e-9:
-            break
-    if not shares:
-        return None
-    if 'rounding' in fee:
-        charged = math.ceil(charged * 100 - 1e-9) / 100
-    spent = raw + charged
-    return dict(shares=round(shares, 4), price=round(raw / shares, 6), fee=round(charged, 4), spent=round(spent, 4), breakeven=round(spent / shares, 6), covers_budget=left <= 1e-6)
-
-
-def implied(asks_up, asks_down):
-    """Chance of Up that the best asks of both sides imply."""
-    return round(min(.995, max(.005, (asks_up[0][0] + 1 - asks_down[0][0]) / 2)), 6) if asks_up and asks_down else None
-
-
-def snapshot(r, venue, asset, frame, budget):
+def snapshot(r, venue, asset, frame, budget, path=False):
     v = ADAPTERS[venue](r, asset, frame)
     head = dict(schema='prediction.snapshot/1', venue=venue, asset=asset, frame=frame, observed=round(r.clock(), 3))
     m = r.gather(dict(market=lambda: v.session(r.clock()))).get('market')
@@ -384,6 +419,8 @@ def snapshot(r, venue, asset, frame, budget):
         jobs['price'] = v.price
     got = r.gather(jobs)
     fee, price, now = m.pop('fee'), got.get('price'), r.clock()
+    if price and not path:
+        del price['path']
     if price and m['target']:
         price['vs_target_bp'] = round(1e4 * (price['last'] / m['target'] - 1), 2)
     if not m['start'] <= now < m['expiry']:
@@ -419,20 +456,25 @@ def results(r, venue, asset, frame, count):
 
 def main(argv=None, reader=None):
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('command', choices=('snapshot', 'results'))
+    p.add_argument('command', choices=('snapshot', 'results', 'watch'))
     p.add_argument('--venue', choices=VENUES, default=VENUES[0])
     p.add_argument('--asset', default='BTC', help='for example BTC or ETH')
     p.add_argument('--frame', choices=STEP, default='15m', help='length of the session')
     p.add_argument('--budget', type=float, default=10, help='order size in USD for the cost of each side')
     p.add_argument('--limit', type=int, default=12, help='finished sessions to list, 1 to 24')
+    p.add_argument('--path', action='store_true', help='add the price path of the last minutes, second by second')
+    p.add_argument('--every', type=float, default=5, help='watch: seconds between snapshots, 3 or more')
+    p.add_argument('--for', type=float, default=240, dest='seconds', help='watch: seconds until it stops, up to 14400')
     a = p.parse_args(argv)
     asset = a.asset.upper()
-    if not asset.isalnum() or not 1 <= a.limit <= 24 or not 0 < a.budget < 1e7:
-        p.error('asset must be letters and digits, limit 1 to 24, budget above 0')
+    if not asset.isalnum() or not 1 <= a.limit <= 24 or not 0 < a.budget < 1e7 or not 3 <= a.every <= 600 or not 0 < a.seconds <= 14400:
+        p.error('asset must be letters and digits, limit 1 to 24, budget above 0, --every 3 to 600, --for up to 14400')
     if a.frame not in ADAPTERS[a.venue].frames:
         p.error(f'{a.venue} offers {", ".join(ADAPTERS[a.venue].frames)}')
     r = reader or Reader()
-    out, usable = snapshot(r, a.venue, asset, a.frame, a.budget) if a.command == 'snapshot' else results(r, a.venue, asset, a.frame, a.limit)
+    if a.command == 'watch':
+        return stream(lambda: (snapshot(r.again(), a.venue, asset, a.frame, a.budget)[0], bool(r.held)), a.every, a.seconds)
+    out, usable = snapshot(r, a.venue, asset, a.frame, a.budget, a.path) if a.command == 'snapshot' else results(r, a.venue, asset, a.frame, a.limit)
     return say(out, usable, bool(r.held))
 
 

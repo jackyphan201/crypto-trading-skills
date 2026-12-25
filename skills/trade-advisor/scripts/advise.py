@@ -1,0 +1,296 @@
+"""Hold a forecast against what the trade costs right now: ENTER, WAIT or SKIP, with the highest price that still makes sense.
+
+It only does arithmetic on the forecast it is given. A forecast that was never tested stays untested here."""
+import argparse, time
+
+# >>> shared core, written by tools/build.py, do not edit here
+import json, math, operator, random, re, sys
+
+
+class Missing(Exception):
+    """A value that is absent or cannot be trusted."""
+
+
+def need(ok, why):
+    if not ok:
+        raise Missing(why)
+
+
+def say(out, usable=True, limited=False):
+    """Print the answer with one top-level field per line, and return the exit code."""
+    text = lambda v: json.dumps(v, allow_nan=False, ensure_ascii=False)
+    print('{' + ',\n '.join(f'{text(k)}: {text(v)}' for k, v in out.items()) + '}')
+    return 0 if usable else 3 if limited else 4
+
+
+def load(name, *kinds):
+    """One JSON file written by another skill, or standard input for "-". The schema says what it is."""
+    try:
+        if name == '-':
+            data = json.load(sys.stdin)
+        else:
+            with open(name, encoding='utf-8') as f:
+                data = json.load(f)
+    except OSError as e:
+        raise Missing(f'cannot read {name}: {e.strerror}') from None
+    except ValueError:
+        raise Missing(f'{name} is not JSON') from None
+    need(isinstance(data, dict), f'{name} is not an object')
+    need(not kinds or str(data.get('schema', '')).split('/')[0] in kinds, f'{name} should hold {" or ".join(kinds)}, not {data.get("schema")}')
+    return data
+
+
+def lookup(data, path):
+    """The value at "flow.flow_5m", or None."""
+    for part in path.split('.'):
+        data = data.get(part) if isinstance(data, dict) else None
+    return data
+
+
+# Fee per share at a price, before any rounding. Every venue charges the taker only.
+def fee_min(price, rate):
+    return rate * min(price, 1 - price)
+
+
+def fee_quadratic(price, rate):
+    return rate * price * (1 - price)
+
+
+FEES = dict(min=fee_min, quadratic=fee_quadratic)
+
+
+def cost(asks, budget, fee):
+    """Spend up to the budget through the visible asks, fee included. Average cost per share is the win rate needed."""
+    left, shares, raw, charged = budget, 0., 0., 0.
+    for p, q in asks:
+        if not 0 < p < 1:
+            continue
+        each = FEES[fee['model']](p, fee['rate'])
+        n = min(q, left / (p + each))
+        shares, raw, charged, left = shares + n, raw + n * p, charged + n * each, left - n * (p + each)
+        if left <= 1e-9:
+            break
+    if not shares:
+        return None
+    if 'rounding' in fee:
+        charged = math.ceil(charged * 100 - 1e-9) / 100
+    spent = raw + charged
+    return dict(shares=round(shares, 4), price=round(raw / shares, 6), fee=round(charged, 4), spent=round(spent, 4), breakeven=round(spent / shares, 6), covers_budget=left <= 1e-6)
+
+
+def implied(asks_up, asks_down):
+    """Chance of Up that the best asks of both sides imply."""
+    return round(min(.995, max(.005, (asks_up[0][0] + 1 - asks_down[0][0]) / 2)), 6) if asks_up and asks_down else None
+
+
+def cdf(x):
+    return .5 * (1 + math.erf(x / math.sqrt(2)))
+
+
+def probability(z):
+    return min(.995, max(.005, cdf(z)))
+
+
+def shifted(p, push, step):
+    """Move a chance by a push of -2 to 2. One push changes the odds by the same factor wherever p stands."""
+    v = min(.98, max(.02, p))
+    return min(.98, max(.02, 1 / (1 + math.exp(-(math.log(v / (1 - v)) + step * push)))))
+
+
+def wilson(wins, n):
+    """95% interval of a win rate."""
+    if not n:
+        return None
+    r, z = wins / n, 1.96
+    middle, half = r + z * z / (2 * n), z * math.sqrt(r * (1 - r) / n + z * z / (4 * n * n))
+    return [round((middle - half) / (1 + z * z / n), 4), round((middle + half) / (1 + z * z / n), 4)]
+
+
+def luck(prices, wins):
+    """Chance of at least this many wins if every trade were worth exactly what it needs to break even."""
+    if len(prices) > 1500:
+        mean, sd = sum(prices), math.sqrt(sum(p * (1 - p) for p in prices))
+        return 1 - cdf((wins - .5 - mean) / sd)
+    d = [1.]
+    for p in prices:
+        d = [(d[i] * (1 - p) if i < len(d) else 0) + (d[i - 1] * p if i else 0) for i in range(len(d) + 1)]
+    return min(1., sum(d[wins:]))
+
+
+def by_day(pairs, rounds=1000, least=10):
+    """95% interval of the mean when whole days are drawn again. Trades of one day are not independent.
+
+    pairs: (Unix time, value). None with fewer than `least` days."""
+    days = {}
+    for at, value in pairs:
+        a = days.setdefault(int(at // 86400), [0., 0])
+        a[0] += value
+        a[1] += 1
+    if len(days) < least:
+        return None
+    rng, v = random.Random(17), list(days.values())
+    means = sorted(sum(a for a, _ in b) / sum(n for _, n in b) for b in (rng.choices(v, k=len(v)) for _ in range(rounds)))
+    return [round(means[int(rounds * .025)], 6), round(means[int(rounds * .975)], 6)]
+
+
+def drawdown(values):
+    total = peak = worst = 0.
+    for v in values:
+        total += v
+        peak = max(peak, total)
+        worst = max(worst, peak - total)
+    return worst
+
+
+RULE = re.compile(r'\s*([a-z0-9_]+)\s*(<=|>=|<|>)\s*(-?\d+(?:\.\d+)?)\s*')
+COMPARE = {'<': operator.lt, '>': operator.gt, '<=': operator.le, '>=': operator.ge}
+
+
+def rules(text, names):
+    """Conditions such as "rsi14 < 30, ema200 > 0" as [(name, sign, number)]. Nothing in the text is ever run."""
+    out = []
+    for part in text.split(','):
+        m = RULE.fullmatch(part)
+        need(m, f'write a condition as "name < number", not "{part.strip()}"')
+        need(m[1] in names, f'unknown name {m[1]}, use one of: {", ".join(names)}')
+        out.append((m[1], m[2], float(m[3])))
+    return out
+
+
+def true(rule, values):
+    """Whether one condition holds, or None when its value is unknown."""
+    v = values.get(rule[0])
+    return None if v is None else COMPARE[rule[1]](v, rule[2])
+
+
+# What a condition can name while a market is being watched.
+WATCHED = dict(prediction=('gap_bp', 'price', 'implied_up', 'ask_up', 'ask_down', 'seconds_left'), perp=('price', 'mark', 'flow_5m', 'ret_5m_bp', 'vol_15m_bp', 'imbalance_20', 'funding_day_pct'))
+
+
+def reading(d):
+    """The values above, taken from a snapshot."""
+    price = d.get('price') or {}
+    if d['schema'].startswith('prediction'):
+        ask = {k: s['asks'][0][0] if s['asks'] else None for k, s in (d.get('sides') or {}).items()}
+        return dict(gap_bp=price.get('vs_target_bp'), price=price.get('last'), implied_up=d.get('implied_up'), ask_up=ask.get('Up'), ask_down=ask.get('Down'), seconds_left=(d.get('market') or {}).get('seconds_left'))
+    m, book = d.get('momentum') or {}, d.get('book') or {}
+    return dict(price=price.get('mid'), mark=price.get('mark'), flow_5m=m.get('flow_5m'), ret_5m_bp=m.get('ret_5m_bp'), vol_15m_bp=m.get('vol_15m_bp'), imbalance_20=book.get('imbalance_20'), funding_day_pct=(d.get('funding') or {}).get('per_day_pct'))
+# <<< shared core
+
+STEP = .18                # The same push as in the forecast.
+MAX_AGE = dict(prediction=15, perp=60)
+MIN_LEFT = 30             # Seconds left below which nobody can place an order with care.
+
+
+def ceiling(p, fee, margin):
+    """Highest whole-cent ask that still leaves the margin after the fee, or None."""
+    return next((c / 100 for c in range(99, 0, -1) if c / 100 + FEES[fee['model']](c / 100, fee['rate']) + margin <= p + 1e-9), None)
+
+
+def prediction(f, d, margin):
+    m = d.get('market')
+    need(m and m['id'] == f['market']['id'] and m['start'] == f['market']['start'], 'the snapshot is for another session than the forecast')
+    sides, left, pick = {}, m['seconds_left'], f['leans']
+    up = d['implied_up']
+    for side, p in f['chance'].items():
+        book = d['sides'][side]
+        buy = book['buy']
+        if side == pick and up is not None:
+            # The market has moved since the forecast. A side that is cheaper because it got worse is no bargain.
+            p = round(min(p, shifted(up if side == 'Up' else 1 - up, abs(f['push']), STEP)), 4)
+        sides[side] = dict(chance=p, ask=book['asks'][0][0] if book['asks'] else None, breakeven=buy and buy['breakeven'], edge=buy and round(p - buy['breakeven'], 4),
+                           max_price=ceiling(p, d['fee'], margin), covers_budget=bool(buy and buy['covers_budget']))
+    s, buy = sides[pick], d['sides'][pick]['buy']
+    why, verdict = [], 'WAIT'
+    if left < MIN_LEFT or not m['open']:
+        verdict, why = 'SKIP', [f'{left:.0f} s left, too late to enter with care']
+    elif s['max_price'] is None:
+        verdict, why = 'SKIP', ['no price leaves a margin after the fee']
+    elif not buy:
+        why = [f'nobody sells {pick} right now']
+    elif s['edge'] < margin:
+        why = [f'{pick} costs {s["breakeven"]:.3f} per share with the fee and the forecast gives {s["chance"]:.3f}, it needs a price of {s["max_price"]:.2f} or less']
+    elif not s['covers_budget']:
+        why = ['the book cannot fill the whole budget near this price']
+    else:
+        verdict, why = 'ENTER', [f'{pick} costs {s["breakeven"]:.3f} per share with the fee, {s["edge"]:.3f} below the forecast chance']
+    out = dict(side=pick, sides=sides, seconds_left=left, budget=d['budget'])
+    if buy:
+        out['ticket'] = dict(shares=buy['shares'], average_price=buy['price'], fee=buy['fee'], spent=buy['spent'], most_you_can_lose=buy['spent'], paid_if_right=buy['shares'])
+    if d['implied_up'] is not None and buy:
+        market = d['implied_up'] if pick == 'Up' else 1 - d['implied_up']
+        out['must_beat_market_by'] = round(buy['breakeven'] - market, 4)
+    if pick != f['direction']:
+        why.append(f'{pick} is still the less likely side, the case is only that it is cheap')
+    return verdict, why, out, dict(side=pick, chance=f['chance'][pick], push=abs(f['push']), margin=margin, until_seconds_left=MIN_LEFT, budget=d['budget'])
+
+
+def perp(f, d, margin, stop, target, risk, fee_bp):
+    m, side = f['market'], f['leans']
+    need(d['symbol'] == m['coin'] and d['venue'] == m['venue'], 'the snapshot is for another market than the forecast')
+    need(d.get('order') and d['price']['mid'], 'the snapshot holds no order book')
+    need(stop and target and risk, 'a perp trade needs --stop, --target and --risk')
+    long, mid, order = side == 'Long', d['price']['mid'], d['order']
+    need(stop < mid < target if long else target < mid < stop, 'the stop must be on the losing side of the price and the target on the winning side')
+    enter = order['buy' if long else 'sell']
+    if not enter:
+        return 'SKIP', ['the book is too thin for this order size'], dict(side=side), None
+    price, hours = enter['price'], (f['expiry'] - f['made']) / 3600
+    leave = order['sell' if long else 'buy'] or enter
+    funding = (d['funding'].get('per_day_pct') or 0) / 100 * hours / 24 * (1 if long else -1)
+    loss, gain = abs(price - stop), abs(target - price)
+    costs = price * (2 * fee_bp / 1e4 + leave['impact_bp'] / 1e4 + max(0, funding))
+    fair = loss / (loss + gain)          # Chance of the target coming first in a market without direction.
+    needed = (loss + costs) / (loss + gain)
+    p = shifted(fair, abs(f['push']), STEP)
+    size = risk / (loss + costs)
+    out = dict(side=side, entry=price, stop=stop, target=target, reward_to_risk=round(gain / loss, 2), chance_target_first=round(p, 4), breakeven=round(needed, 4), edge=round(p - needed, 4),
+               costs_bp=round(1e4 * costs / price, 2), ticket=dict(size=round(size, 8), notional=round(size * price, 2), most_you_should_lose=risk, gain_at_target=round(size * (gain - costs), 2)))
+    why, verdict = [], 'ENTER'
+    if p - needed < margin:
+        verdict, why = 'SKIP', [f'the target has to come first in {needed:.1%} of cases to pay the costs and the forecast gives {p:.1%}']
+    elif size * price > d['order']['notional_usd'] * 1.001:
+        verdict, why = 'WAIT', [f'read the snapshot again with --notional {math.ceil(size * price)}, the cost was measured for a smaller order']
+    else:
+        why = [f'the target has to come first in {needed:.1%} of cases to pay the costs and the forecast gives {p:.1%}']
+    usual = f.get('usual_move_bp')
+    if usual and 1e4 * loss / price < usual / 2:
+        why.append(f'the stop is {1e4 * loss / price:.0f} bp away and a usual move over this time is {usual:.0f} bp, so noise alone can hit it')
+    return verdict, why, out, dict(side=side, entry=price, stop=stop, target=target, worst_price=round(price * (1 + (5 if long else -5) / 1e4), 8))
+
+
+def main(argv=None, clock=time.time):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('forecast', help='file written by forecast')
+    p.add_argument('snapshot', help='snapshot of the same market read just now, or - for standard input')
+    p.add_argument('--margin', type=float, default=.02, help='how much the chance must beat the break-even rate, 0 to 0.5')
+    p.add_argument('--stop', type=float, help='perp: price at which the idea is wrong')
+    p.add_argument('--target', type=float, help='perp: price at which to take the gain')
+    p.add_argument('--risk', type=float, help='perp: the most this trade may lose, in USD')
+    p.add_argument('--fee-bp', type=float, default=5, help='perp: taker fee of your account in basis points')
+    a = p.parse_args(argv)
+    if not 0 <= a.margin <= .5 or not 0 <= a.fee_bp <= 100 or any(v is not None and not 0 < v < 1e9 for v in (a.stop, a.target, a.risk)):
+        p.error('--margin 0 to 0.5, --fee-bp 0 to 100, prices and risk above 0')
+    head = dict(schema='advice/1', made=round(clock(), 3))
+    try:
+        f = load(a.forecast, 'forecast')
+        need('id' in f, 'the forecast was refused, make a new one')
+        kind = f['market']['kind']
+        d = load(a.snapshot, f'{kind}.snapshot')
+        age = clock() - d['observed']
+        need(-5 <= age <= MAX_AGE[kind], f'the snapshot is {age:.0f} s old, limit {MAX_AGE[kind]} s, read it again')
+        head.update(forecast=f['id'], market=f['market'], tested=f['tested'], good_for='real or paper trades' if f['tested'] else 'paper trades only, this way of forecasting has not been shown to make money')
+        if f['direction'] == 'Skip':
+            return say(head | dict(verdict='SKIP', why=['the forecast has no view: ' + '; '.join(f['reasons'])], watch=None))
+        need(clock() < f['expiry'], 'the time of this forecast is over')
+        hit = [t for t in f['cancel'] if any(true(r, reading(d)) for r in rules(t, WATCHED[kind]))]
+        verdict, why, out, watch = prediction(f, d, a.margin) if kind == 'prediction' else perp(f, d, a.margin, a.stop, a.target, a.risk, a.fee_bp)
+        if hit:
+            verdict, why = 'SKIP', ['cancelled by ' + ', '.join(hit)]
+        return say(head | dict(verdict=verdict, why=why) | out | dict(margin=a.margin, good_for_s=10, watch=None if verdict == 'SKIP' else watch | dict(cancel=f['cancel'], expiry=f['expiry'])))
+    except Missing as e:
+        return say(head | dict(verdict=None, missing=[dict(field='advice', reason=str(e))]), False)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

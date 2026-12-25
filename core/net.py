@@ -1,4 +1,4 @@
-import argparse, calendar, json, math, statistics, sys, time
+import json, math, sys, time
 import urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from email.utils import parsedate_to_datetime
@@ -6,10 +6,6 @@ from email.utils import parsedate_to_datetime
 BLOCKED = (403, 418, 429)
 MIN_WAIT = 120      # Seconds to stay away after a venue says stop.
 CLOCK_SLACK = 5     # A time stamp this far in the future means a wrong clock, not fresh data.
-
-
-class Missing(Exception):
-    """The venue did not give this value in a form that can be trusted."""
 
 
 class Limited(Missing):
@@ -32,9 +28,9 @@ class Reader:
         self.opener, self.clock = opener, clock
         self.held, self.busy, self.used, self.missing = {}, {}, {}, []
 
-    def call(self, source, **values):
+    def call(self, source, _head=None, _query='', **values):
         s = SOURCES[source]
-        url = s['url'].format_map({k: urllib.parse.quote(str(v), safe='') for k, v in values.items()})
+        url = s['url'].format_map({k: urllib.parse.quote(str(v), safe='') for k, v in values.items()}) + _query
         host = urllib.parse.urlsplit(url).hostname
         if self.held.get(host, 0) > self.clock():
             raise Limited('rate limited')
@@ -42,6 +38,7 @@ class Reader:
         head = {'Accept': 'application/json', 'User-Agent': 'market-data-skill/1.0'}
         if body:
             head['Content-Type'] = 'application/json'
+        head.update(_head or {})
         try:
             with self.opener(urllib.request.Request(url, data=body, headers=head), timeout=8) as r:
                 raw, seen = r.read(), r.headers
@@ -49,7 +46,11 @@ class Reader:
             if e.code in BLOCKED:
                 self.held[host] = self.clock() + self.wait(e.headers.get('Retry-After'))
                 raise Limited('rate limited') from None
-            raise Missing(f'HTTP {e.code}') from None
+            try:
+                code = json.loads(e.read(2000))['code']   # The number only. A message can hold an IP address.
+            except (ValueError, KeyError, TypeError):
+                code = None
+            raise Missing(f'HTTP {e.code}' + (f' ({code})' if isinstance(code, int) else '')) from None
         except OSError as e:
             raise Missing('network: ' + str(getattr(e, 'reason', e))[:80]) from None
         rule = HOSTS.get(host, {})
@@ -59,6 +60,8 @@ class Reader:
         # An Age header means a cache answered. The data is at least that old, whatever the clock says.
         age = seen.get('Age') or ''
         self.used[source] = round(self.clock() - int(age), 3) if age.isdigit() else self.used.get(source)
+        if s.get('text'):
+            return raw
         try:
             return json.loads(raw)
         except ValueError:
@@ -99,11 +102,16 @@ class Reader:
                     self.missing.append(dict(field=k, reason=f'unexpected answer ({type(e).__name__})'))
         return out
 
-    def footer(self, venue):
+    def again(self):
+        """Forget the last snapshot, but not a venue that asked us to stop."""
+        self.used, self.missing = {}, []
+        return self
+
+    def footer(self, *venues):
         now = self.clock()
         out = dict(missing=self.missing,
                    sources=[dict(id=k, ts=t, age_s=None if t is None else round(now - t, 1)) for k, t in sorted(self.used.items())],
-                   paid_product=LICENCES[venue])
+                   paid_product=LICENCES[venues[0]] if len(venues) == 1 else {v: LICENCES[v] for v in venues})
         if self.held:
             out['retry_after_s'] = round(max(self.held.values()) - now)
         if any(v > .6 for v in self.busy.values()):
@@ -119,11 +127,6 @@ def adapters():
     return {c.__name__.lower(): c for c in Venue.__subclasses__()}
 
 
-def need(ok, why):
-    if not ok:
-        raise Missing(why)
-
-
 def levels(rows, best_first):
     """Order book side as [[price, size]] with the best price first, whatever order the venue uses."""
     out = sorted(([float(p), float(q)] for p, q in rows), key=lambda x: x[0], reverse=best_first == 'high')
@@ -135,6 +138,19 @@ def not_crossed(asks, bids):
     need(not asks or not bids or asks[0][0] >= bids[0][0], 'order book is crossed')
 
 
-def say(out, usable=True, limited=False):
-    print(json.dumps(out, allow_nan=False, ensure_ascii=False, indent=1))
-    return 0 if usable else 3 if limited else 4
+def stream(take, every, seconds, clock=time.time, sleep=time.sleep):
+    """One compact snapshot per line until the time is up, for a program that reads them from a pipe."""
+    end = clock() + seconds
+    try:
+        while True:
+            at = clock()
+            out, held = take()
+            print(json.dumps(out, allow_nan=False, ensure_ascii=False, separators=(',', ':')), flush=True)
+            if held:
+                return 3
+            if at + every > end:
+                return 0
+            sleep(max(0, at + every - clock()))
+    except (BrokenPipeError, KeyboardInterrupt):   # The reader has what it wanted.
+        sys.stderr.close()
+        return 0

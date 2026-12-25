@@ -8,7 +8,7 @@ The approach comes from BinaryLab: read public endpoints, check the identity and
 
 1. A skill calls only endpoints registered in `sources.json`. An endpoint has one id, written `venue.kind.name`, for example `binance.perp.mark`.
 2. To find the endpoint for a need, look in the `needs` table. Use the one listed there, even if the venue offers another that looks similar.
-3. Only public read endpoints are allowed. No key, no signature, no account data, no orders.
+3. Only read endpoints are allowed, and no script places an order. Market data comes from public endpoints without a key. `connect-exchange` is the only skill that reads an account, with a read-only key or a public address.
 4. Use one venue for one conclusion. Never fill a gap of one venue with a value of another.
 
 ## 2. What makes a value usable
@@ -97,13 +97,49 @@ These differences change results, so an adapter must handle each one.
 
 Because the feeds differ, the same five minutes can end Up on one venue and Down on another.
 
-## 7. Adding an endpoint, a venue or a skill
+## 7. How the skills fit together
+
+A script either calls the network or reads files. `account.py` is the only one that does both, because it needs the key file. This keeps each script easy to check: the ones that see your files cannot send them anywhere.
+
+Skills hand over JSON, through a file in `trading-desk/` or a pipe:
+
+| Written by | Schema | Read by |
+|---|---|---|
+| perp-market-data | `perp.snapshot`, `perp.candles` | session-signals, trade-advisor, trade-watch, strategy-check, trade-journal |
+| prediction-market-data | `prediction.snapshot`, `prediction.results` | session-signals, trade-advisor, trade-watch, trade-journal |
+| session-signals | `signals` | forecast |
+| forecast | `forecast` | trade-advisor, trade-journal |
+| trade-advisor | `advice` | trade-watch, trade-journal |
+
+Rules for the ones that judge:
+
+1. A forecast starts at the chance the market gives and moves by a fixed step. The agent picks the step and never types a percentage.
+2. `tested` stays `false` until a frozen version of the method has beaten the market on data it never saw. Advice built on an untested forecast is for paper trades.
+3. Signals are grouped into families, and a family has one vote.
+4. The journal takes nothing after the result could be known, and it never rewrites a line.
+5. A verdict on profit needs at least 10 days and enough trades for the size of the edge. Below that the answer is "Not enough data".
+6. A backtest enters at the next open, pays costs, and is compared with random entries. The newest part of the data stays sealed until the rule is final.
+
+## 8. Adding an endpoint, a venue or a skill
 
 1. Read the documentation and the terms of the venue. Record the terms under `licences`, with `paid_product` set to `yes`, `no` or `unknown` and with how you checked it.
 2. Call the endpoint by hand. Look for the time stamp, the order of the rows, the row limit and an `Age` header.
 3. Add the endpoint to `sources`, and to `needs` if it answers one.
 4. Write an adapter class that inherits from `Venue`. Its name in lower case is the name of the venue. Convert everything to the units in section 3 there and nowhere else.
-5. A new skill needs an entry under `skills`, a `SKILL.md`, and a script with the two `shared core` marker lines.
-6. Run `python3 tools/build.py`, `python3 -m unittest discover tests` and `python3 tests/live.py`.
+5. A new skill needs an entry under `skills` that names its scripts and the core modules each one uses, a `SKILL.md`, and scripts with the two `shared core` marker lines.
+6. In a `SKILL.md`, end a line with `<!-- venue -->` if it belongs to one venue, or wrap a section in `<!-- >>> venue -->` and `<!-- <<< venue -->`. Builds without that venue drop it.
+7. Run `python3 tools/build.py`, `python3 -m unittest discover tests` and `python3 tests/live.py`.
 
-Each script must work alone, because a marketplace may run it from a temporary folder without the other files. That is why the core is copied into every script instead of imported. Change it in `core/common.py` only.
+Each script must work alone, because a marketplace may run it from a temporary folder without the other files. That is why the build copies the core into every script instead of importing it. Change shared code in `core/` only.
+
+## 9. Selling a skill
+
+`python3 tools/build.py --zip --for-sale` packs a source only if `paid_product` is `yes` in `sources.json`. A skill without any source left is not packed, and neither is the full pack, because it needs all eleven. On 25 December 2026:
+
+| Source | Paid product |
+|---|---|
+| Binance, Kalshi, Cointelegraph | `no` |
+| Hyperliquid, Polymarket, CNBC, UN News, Decrypt | `unknown` |
+| Federal Reserve, ECB | `yes`, with credit. For the ECB, tell buyers before they pay that its information is free on its website |
+
+Get written permission, record it in `sources.json`, and build again. The packed files then hold no code and no name of the sources left out. Skills that only calculate have no data terms and can be packed today, but they need a source of market data to be useful.

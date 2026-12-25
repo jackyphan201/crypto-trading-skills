@@ -1,63 +1,100 @@
-# Hướng dẫn nhanh
+# Trading Desk: hướng dẫn tiếng Việt
 
-Repo này quy định một cách lấy dữ liệu thị trường chung cho mọi skill, theo đúng cách BinaryLab đang làm, và đóng gói sẵn hai skill: **Perp** và **Prediction**.
+Mười một skill cho Claude, dùng cho thị trường Up/Down và perp. Bạn hỏi một lệnh có đáng giá không, Claude trả lời kèm mức giá cao nhất nên mua, rồi ghi sổ để sau này biết nhận định đó đúng hay sai.
 
-## Các tệp cần biết
+Skill không đặt lệnh được. Bạn tự đặt lệnh trên sàn.
 
-| Tệp | Dùng để |
-|---|---|
-| [standard/sources.json](../standard/sources.json) | Danh mục đầu API. Muốn đổi đầu API thì chỉ sửa ở đây |
-| [docs/ENDPOINTS.md](ENDPOINTS.md) | Bản dễ đọc của danh mục, tự sinh ra |
-| [standard/STANDARD.md](../standard/STANDARD.md) | Luật chung: kiểm tuổi dữ liệu, đơn vị, cách báo thiếu, chỗ các sàn khác nhau |
-| [core/common.py](../core/common.py) | Phần code dùng chung, được chép vào từng skill |
-| [skills/](../skills) | Hai skill hoàn chỉnh |
+## Cài đặt
 
-## Cần gì thì gọi đầu nào
+Cần Python 3.9 trở lên, không phải cài thêm thư viện.
 
-Mã trong bảng là mã trong `sources.json`.
+```bash
+git clone https://github.com/jackyphan201/market-api-skills.git
+```
 
-**Perp**
+```bash
+mkdir -p ~/.claude/skills && cp -R market-api-skills/skills/* ~/.claude/skills/
+```
 
-| Cần | Binance | Hyperliquid |
+Mở phiên Claude Code mới rồi gõ, ví dụ: "Chạy trading desk cho phiên BTC 5 phút này, lệnh mô phỏng, 10 đô".
+
+## Mười một skill
+
+| Skill | Bạn có thể nói | Kết quả |
 |---|---|---|
-| Giá mark, index, funding | `binance.perp.mark` | `hyperliquid.perp.context` |
-| Lịch sử funding | `binance.perp.funding` | `hyperliquid.perp.funding` |
-| Open interest | `binance.perp.oi`, một giờ trước: `binance.perp.oi_history` | `hyperliquid.perp.context` |
-| Sổ lệnh | `binance.perp.book` | `hyperliquid.perp.book` |
-| Nến | `binance.perp.candles` | `hyperliquid.perp.candles` |
-| Sổ Spot để tính chênh giá | `binance.spot.book` | không có |
+| `trading-desk` | "Chạy từ đầu tới cuối" | Gọi mười skill còn lại theo đúng thứ tự, canh theo giờ của phiên |
+| `market-brief` | "Hôm nay BTC có tin gì?" | Tiêu đề từ sáu nguồn tin, xếp theo mức liên quan, có nguồn và giờ đăng |
+| `perp-market-data` | "Mua market 50 nghìn đô thì trượt giá bao nhiêu?" | Trượt giá, funding, open interest, sổ lệnh, nến |
+| `prediction-market-data` | "Phiên này đang có giá thế nào?" | Giá mốc, sổ lệnh hai phía, phí, tỉ lệ thắng để hòa vốn, kết quả phiên cũ |
+| `session-signals` | "Các chỉ báo đang nói gì?" | RSI, MACD, ADX và các chỉ báo khác, mỗi nhóm chỉ tính một phiếu |
+| `forecast` | "Up hay Down?" | Hướng đi hoặc Skip, lý do ủng hộ, lý do ngược lại, điều kiện hủy |
+| `trade-advisor` | "Giá 62 xu có đáng mua không?" | ENTER, WAIT hoặc SKIP, giá mua tối đa, số lượng, mức lỗ tối đa |
+| `trade-watch` | "Khi nào vào được thì báo tôi" | Chỉ lên tiếng khi chạm giá, chạm dừng lỗ, chạm mục tiêu hoặc bị hủy |
+| `trade-journal` | "Nhận định của tôi có đúng không?" | Tỉ lệ đúng so với mức hòa vốn, lãi lỗ sau phí, khả năng chỉ là may mắn |
+| `strategy-check` | "Mua khi RSI dưới 30 có ăn không?" | Thử trên dữ liệu cũ, so với vào lệnh ngẫu nhiên |
+| `connect-exchange` | "Cho tôi xem vị thế" | Vị thế và lịch sử khớp lệnh của bạn, chỉ đọc |
 
-**Prediction**
+## Nối tài khoản sàn (không bắt buộc)
 
-| Cần | Binance | Polymarket | Kalshi |
-|---|---|---|---|
-| Phiên, giá mốc, trạng thái | `binance.prediction.session` | `polymarket.prediction.session` | `kalshi.prediction.sessions` |
-| Sổ lệnh Up và Down | `binance.prediction.book` | `polymarket.prediction.book` | `kalshi.prediction.book` |
-| Giá đang dùng để phân xử | `binance.prediction.price` | không có | không có |
-| Kết quả phiên cũ | `binance.prediction.results` | `polymarket.prediction.session` | `kalshi.prediction.sessions` |
+Xem giá thì không cần key. Chỉ cần nối khi muốn Claude đọc vị thế của bạn.
 
-## Năm luật quan trọng nhất
+**Binance**
 
-1. Chỉ gọi đầu API có trong danh mục. Không khóa, không đăng nhập, không đặt lệnh.
-2. Tuổi dữ liệu tính theo giờ của sàn, không theo lúc tải về.
-3. Giá trị cũ, sai phiên hoặc lỗi thì để trống và ghi lý do vào `missing`. Không đoán, không lấy số của sàn khác bù vào.
-4. Chỉ dùng nến đã đóng.
-5. Gặp 403, 418 hoặc 429 thì dừng ít nhất 120 giây.
+1. Chạy lệnh dưới đây để tạo tệp trống chỉ mình bạn mở được. Lệnh in ra đường dẫn của tệp.
 
-## Dùng thử
+   ```bash
+   python3 ~/.claude/skills/connect-exchange/scripts/account.py setup
+   ```
+
+2. Trên Binance vào **Account → API Management → Create API**, chọn loại key do hệ thống tạo.
+3. Chỉ để tick **Enable Reading**, tắt mọi quyền khác. Giới hạn theo địa chỉ IP thì càng tốt.
+4. Mở tệp ở bước 1, dán key và secret vào sau dấu bằng rồi lưu.
+5. Kiểm tra lại:
+
+   ```bash
+   python3 ~/.claude/skills/connect-exchange/scripts/account.py check
+   ```
+
+   Thấy `"read_only": true` là xong. Key có quyền giao dịch, chuyển hoặc rút tiền sẽ bị từ chối.
+
+Đừng dán key vào khung chat. Nếu lỡ dán, hãy xóa key đó trên sàn và tạo key mới.
+
+Binance xếp tài khoản Prediction vào nhóm quyền giao dịch, nên key chỉ đọc có thể không xem được vị thế Prediction. Phần này chưa được thử với key thật. Nếu sàn từ chối, hãy ghi các lệnh đó vào `trade-journal`.
+
+**Hyperliquid, Polymarket:** chỉ cần địa chỉ ví công khai, thêm `--venue hyperliquid --address 0x…`. **Kalshi** chưa hỗ trợ.
+
+## Những giới hạn cần biết
+
+- Cách dự báo này chưa chứng minh được là có lãi. Mọi dự báo đều ghi `"tested": false` và chỉ nên dùng cho lệnh mô phỏng.
+- Với giá quanh 62 xu, cần khoảng 4.600 lệnh mới phân biệt được lợi thế 2 xu với may mắn. Trước đó nhật ký sẽ báo "Not enough data".
+- `trade-watch` chỉ chạy khi phiên Claude và máy tính còn mở. Lệnh dừng lỗ thật phải đặt trên sàn.
+- Nhật ký phát hiện được dòng bị sửa hoặc bị rút ra ở giữa, nhưng không phát hiện được khi phần cuối bị cắt bỏ.
+
+## Muốn sửa thì sửa ở đâu
+
+| Muốn đổi | Sửa ở |
+|---|---|
+| Đầu API, nguồn tin, điều khoản dữ liệu | [standard/sources.json](../standard/sources.json) |
+| Phần tính toán dùng chung | [core/](../core) |
+| Cách Claude làm việc | `SKILL.md` trong từng thư mục của [skills/](../skills) |
+| Luật chung và chỗ các sàn khác nhau | [standard/STANDARD.md](../standard/STANDARD.md) |
+
+Bảng đầu API dễ đọc nằm ở [ENDPOINTS.md](ENDPOINTS.md), tệp này tự sinh nên đừng sửa tay. Sửa xong thì chạy lần lượt:
 
 ```bash
-python3 skills/perp-market-data/scripts/perp.py snapshot --symbol BTC
+python3 tools/build.py
 ```
 
 ```bash
-python3 skills/prediction-market-data/scripts/prediction.py snapshot --frame 5m --budget 10
+python3 -m unittest discover tests
 ```
 
-## Thêm một skill mới
+```bash
+python3 tests/live.py
+```
 
-Làm theo mục 7 của [STANDARD.md](../standard/STANDARD.md). Sau khi sửa, chạy `python3 tools/build.py` để chép phần chung và danh mục vào từng skill, rồi chạy test.
+## Đóng gói và bán
 
-## Trước khi bán
+`python3 tools/build.py --zip` tạo ZIP cho từng skill và một gói đủ mười một skill trong `dist/personal`, để dùng riêng.
 
-Lệnh `python3 tools/build.py --zip --for-sale` chỉ đóng gói sàn có `paid_product` là `yes`. Ngày 25/12/2026 chưa sàn nào đạt: điều khoản Binance cấm, Kalshi theo nguồn thứ cấp cũng cấm, Hyperliquid và Polymarket chưa rõ. Cần xin phép bằng văn bản, ghi vào `sources.json` rồi đóng gói lại.
+`python3 tools/build.py --zip --for-sale` chỉ giữ nguồn có `paid_product` là `yes`. Ngày 25/12/2026 chưa sàn nào đạt: Binance và Kalshi không cho phép, Hyperliquid và Polymarket chưa rõ. Vì vậy ba skill lấy dữ liệu sàn và gói đầy đủ chưa đóng gói để bán được. Cần xin phép bằng văn bản, ghi vào `sources.json` rồi chạy lại.
