@@ -98,3 +98,7 @@ python3 tests/live.py
 `python3 tools/build.py --zip` tạo ZIP cho từng skill và một gói đủ mười một skill trong `dist/personal`, để dùng riêng.
 
 `python3 tools/build.py --zip --for-sale` chỉ giữ nguồn có `paid_product` là `yes`. Ngày 25/12/2026 chưa sàn nào đạt: Binance và Kalshi không cho phép, Hyperliquid và Polymarket chưa rõ. Vì vậy ba skill lấy dữ liệu sàn và gói đầy đủ chưa đóng gói để bán được. Cần xin phép bằng văn bản, ghi vào `sources.json` rồi chạy lại.
+
+## Giấy phép
+
+Code dùng giấy phép [MIT](../LICENSE): ai có bản sao đều được dùng, sửa, chia sẻ và bán lại, miễn là giữ dòng bản quyền. Giấy phép này không bao gồm dữ liệu thị trường và tin tức, các phần đó theo điều khoản của từng nguồn.

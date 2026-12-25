@@ -10,6 +10,7 @@
 Eleven agent skills for crypto up/down markets and perps. Ask Claude whether a trade is worth its price, get the highest price you should pay, and find out later whether the call was any good.
 
 [![test](https://github.com/jackyphan201/market-api-skills/actions/workflows/test.yml/badge.svg)](https://github.com/jackyphan201/market-api-skills/actions/workflows/test.yml)
+[![MIT license](https://img.shields.io/badge/license-MIT-0f766e)](LICENSE)
 
 Works with Binance, Hyperliquid, Polymarket and Kalshi. Plain Python, nothing to `pip install`, no key needed for market data. It can't place an order.
 
@@ -122,3 +123,7 @@ python3 tools/build.py --zip              # one ZIP per skill and one for the pa
 ## Not financial advice
 
 These skills do arithmetic on public prices. They don't know your situation, and you can lose everything you put into a trade. No exchange or news source named here is affiliated with this project or endorses it.
+
+## License
+
+The code is [MIT](LICENSE): use it, change it, share it, sell it, and keep the copyright notice. The market data and headlines it reads belong to their sources and follow [their terms](docs/ENDPOINTS.md).
