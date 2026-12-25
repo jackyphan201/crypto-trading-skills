@@ -28,7 +28,7 @@ Choose a venue with `--venue`. Frames differ by venue, and the script names the 
 | `price.last`, `.vs_target_bp` | Latest price of the settlement feed and its distance from the target |
 | `implied_up` | Chance of Up implied by the best asks of both sides. It is the market's opinion, not a forecast of yours |
 | `sides.Up`, `sides.Down` | Best five asks and bids. Price is what one share costs, and a winning share pays 1 |
-| `sides.*.buy` | Cost of spending `--budget` now: average price, taker fee, and `breakeven` |
+| `sides.*.buy` | Cost of spending `--budget` now: average price, taker fee, and `breakeven`. `null` with nothing in `missing` means nobody is selling this side, which is normal for the leading side in the last seconds |
 | `sides.*.buy.breakeven` | Win rate needed to neither gain nor lose, fee included |
 | `sides.*.buy.covers_budget` | `false` means the visible book cannot fill the whole budget |
 

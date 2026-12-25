@@ -25,7 +25,7 @@ A value passes all of these or it is not reported:
 | Order book | Prices and sizes are finite and positive, best ask is not below best bid, best price comes first after sorting |
 | Results | The winner agrees with the target, the final price and the tie rule |
 
-A value that fails is `null`, and `missing` gets its field name and the reason. Never replace it with an older value, an average or an estimate. One value may be worked out from others if the output says so, as `market.target_from` does.
+A value that fails is `null`, and `missing` gets its field name and the reason. An empty side of an order book is a real state of the market, so it is not listed there. Never replace it with an older value, an average or an estimate. One value may be worked out from others if the output says so, as `market.target_from` does.
 
 ## 3. Units
 

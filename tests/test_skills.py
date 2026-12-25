@@ -213,6 +213,11 @@ class Prediction(unittest.TestCase):
             d, _, _ = run(prediction, ['snapshot', '--frame', frame], *binance_prediction(session=binance_session(frame, length, provider=provider)))
             self.assertEqual(d['market']['settles_on']['tie'], tie)
 
+    def test_nobody_sells_the_leading_side(self):
+        d, code, _ = run(prediction, ['snapshot', '--frame', '5m'], *binance_prediction(up=binance_book('Up', [], [(.99, 5)]), down=binance_book('Down', [(.01, 5)], [])))
+        self.assertEqual((code, d['missing'], d['sides']['Up']['buy'], d['implied_up']), (0, [], None, None))
+        self.assertIsNotNone(d['sides']['Down']['buy'])
+
     def test_missing_target_is_reported(self):
         d, code, _ = run(prediction, ['snapshot', '--frame', '5m'], *binance_prediction(session=binance_session(target=None)))
         self.assertEqual((code, d['market']['target'], d['missing'][0]['field']), (0, None, 'market.target'))
