@@ -195,6 +195,16 @@ python3 tools/draw.py                     # redraw the chart pictures
 
 **Distribution check.** If any required source is blocked the full build exits 1 and writes no commercial ZIP. Nothing is published. Run `python3 tools/build.py --zip --for-sale`, which leaves out every source whose terms don't allow a paid product. As of 25 December 2026 that removes all four venues, so get written permission first and record it in `standard/sources.json`. The [standard](standard/STANDARD.md#9-selling-a-skill) has the details.
 
+## Buy me a coffee
+
+These skills are free and open source. If they save you time, you can buy me a coffee. Thank you!
+
+- PayPal: [paypal.me/LongPhan402](https://www.paypal.com/paypalme/LongPhan402)
+- Revolut: [revolut.me/long_phan201](https://revolut.me/long_phan201)
+- In Vietnam: scan this with any banking app (VietQR / NAPAS 247)
+
+<img src="docs/img/vietqr.png" width="240" alt="VietQR code for a transfer to Phan Huy Thanh Long at BIDV">
+
 ## Not financial advice
 
 These skills do arithmetic on public prices. They don't know your situation, and you can lose everything you put into a trade. No exchange or news source named here is affiliated with this project or endorses it.
