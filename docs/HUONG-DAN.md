@@ -122,3 +122,14 @@ python3 tests/live.py
 ## Giấy phép
 
 Code dùng giấy phép [MIT](../LICENSE): ai có bản sao đều được dùng, sửa, chia sẻ và bán lại, miễn là giữ dòng bản quyền. Giấy phép này không bao gồm dữ liệu thị trường và tin tức, các phần đó theo điều khoản của từng nguồn.
+
+## Kiểm tra EV và thanh khoản ở hai thời điểm
+
+Từ gốc dự án chạy `python3 skills/decision-lab/scripts/edge.py scenario.json`. Đọc [đặc tả tệp](../skills/decision-lab/SKILL.md#calibrated-expected-value-and-execution-replay) trước khi nhập. Tệp phải dùng cùng thị trường, kỳ hạn và phiên bản mô hình. Không đưa kết quả của phiên đang xét vào lịch sử.
+
+1. Chia xác suất của phía được chọn thành các khoảng rộng 0,10. Cộng 10 quan sát giả định tại trung điểm khoảng để hạn chế ảnh hưởng của mẫu nhỏ. Yêu cầu tối thiểu 30 kết quả đã biết trước lúc dự báo, trong đó ít nhất ba kết quả thuộc khoảng hiện tại.
+2. Với hợp đồng trả 1 khi thắng và 0 khi thua, EV ròng = xác suất đã hiệu chỉnh × số phần − tổng chi. Tổng chi gồm giá khớp bình quân theo độ sâu, trượt giá bổ sung và phí. Không cộng trùng chênh lệch mua bán.
+3. So sánh giá với hạn mức đã xác lập lúc quyết định. Kiểm tra lại sổ lệnh sau độ trễ. Chỉ dùng dữ liệu sẵn có ở mỗi mốc. Khi không có ảnh chụp sau độ trễ thì WAIT. Phí trên giá mua trong bài mô phỏng độc lập khác với mô hình phí theo từng sàn của trade-advisor.
+4. Đọc riêng tỷ lệ dự báo đúng, tỷ lệ khớp, Brier và lãi sau phí. Giao dịch đã xảy ra của người khác không chứng minh bạn có thể khớp. Nếu chỉ có một lượt khớp thì không suy rộng tỷ suất sinh lời.
+
+Với trade-advisor, thêm `--calibration prior.json` theo [hướng dẫn](../skills/trade-advisor/SKILL.md#evidence-and-costs). Khi thiếu tệp, mọi xác suất vẫn là giả thuyết chưa hiệu chỉnh. trade-watch áp dụng lại giới hạn EV, độ sâu và chênh lệch giá mỗi lần có dữ liệu mới.

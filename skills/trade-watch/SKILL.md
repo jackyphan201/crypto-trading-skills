@@ -17,6 +17,10 @@ Use the user’s language. Infer depth from the task. Ask only for missing input
 
 Lead with the finding or blocker. Give the observation and source, the assumption, one counterexample or limitation, then one next check. Distinguish computations actually run from proposed research. If a required field is unavailable, stop the dependent claim.
 
+## Recheck before an alert
+
+For binary contracts retain the original model and budget. Recompute net expected value, spread, VWAP impact and size within the updated limit using the same checks as `trade-advisor`. An imbalance is descriptive. A price alone cannot clear a missing book. A fresh alert requires separate verification before a simulated fill.
+
 ## Wait for an entry
 
 Needs `advice.json` from `trade-advisor` with `ENTER` or `WAIT`. Use the same venue, coin, frame and budget as the advice:

@@ -23,6 +23,25 @@ def say(out, usable=True, limited=False):
     return 0 if usable else 3 if limited else 4
 
 
+def calibrate(rows, p, cutoff):
+    """One predeclared model and horizon. Calibrate the selected side, never the label."""
+    need(type(p) in (int,float) and 0 <= p <= 1 and math.isfinite(cutoff), 'invalid probability or cutoff')
+    bucket = min(9,int(p*10))
+    seen = set()
+    correct = n = 0
+    for r in rows:
+        key = str(r['id'])
+        need(type(r['id']) in (int,str) and key and key not in seen, 'empty or duplicate ID')
+        need(0 <= r['decision'] < r['settled'] < cutoff, 'unavailable label')
+        seen.add(key)
+        need(type(r['won']) is bool and type(r['p']) in (int,float) and 0 <= r['p'] <= 1, 'invalid training row')
+        if min(9,int(r['p']*10)) == bucket:
+            correct += int(r['won'])
+            n += 1
+    estimate = (correct + bucket + .5)/(n+10) if len(seen)>=30 and n>=3 else None
+    return dict(raw=p, probability=estimate, training=len(seen), bin=bucket, n=n, correct=correct)
+
+
 def finite(v):
     if isinstance(v, dict):
         return all(map(finite, v.values()))
@@ -149,6 +168,36 @@ def reading(d):
     return dict(price=price.get('mid'), mark=price.get('mark'), flow_5m=m.get('flow_5m'), ret_5m_bp=m.get('ret_5m_bp'), vol_15m_bp=m.get('vol_15m_bp'), imbalance_20=book.get('imbalance_20'), funding_day_pct=(d.get('funding') or {}).get('per_day_pct'))
 
 
+def economics(p, quantity, spent, margin):
+    """One-unit binary payout. The debit includes impact, fees and any slippage."""
+    need(0 <= p <= 1 and 0 < quantity < 1e15 and 0 < spent < 1e15 and 0 <= margin <= .5, 'invalid EV inputs')
+    unit = spent / quantity
+    edge = p - unit
+    reason = ('PAYOUT_LIMIT' if unit >= 1 else 'NO_EDGE' if edge <= 0 or edge + 1e-12 < margin else None)
+    return dict(breakeven=unit, ev_per_share=edge, expected_net=quantity * edge, max_loss=spent,
+                net_if_right=quantity-spent, blocked=reason)
+
+
+def liquidity(book, fill, limit):
+    """Depth and spread on the same side. Reject malformed or untradeable books."""
+    asks, bids = book.get('asks'), book.get('bids')
+    if not asks or not bids or not fill:
+        return dict(blocked='MISSING_DEPTH')
+    for levels in (asks, bids):
+        need(all(0 < p < 1 and 0 < q < 1e15 for p,q in levels), 'invalid levels')
+    need(sorted(asks,key=lambda x:x[0]) == asks and sorted(bids,key=lambda x:-x[0]) == bids, 'unsorted depth')
+    spread = asks[0][0]-bids[0][0]
+    depth = sum(q for p,q in asks if p <= limit+1e-10)
+    buy_volume = sum(q for p,q in bids[:5])
+    sell_volume = sum(q for p,q in asks[:5])
+    impact = fill['price']-asks[0][0]
+    reason = ('SPREAD' if not 0 < spread <= .0400000001 else
+              'DEPTH_LIMIT' if not fill['covers_budget'] or depth+1e-10 < fill['shares'] else
+              'IMPACT' if impact > .0100000001 else None)
+    return dict(spread=spread, depth_at_limit=depth, vwap=fill['price'], impact=impact,
+                imbalance_5=(buy_volume-sell_volume)/(buy_volume+sell_volume), blocked=reason)
+
+
 STEP = .18                # The same push as in the forecast.
 MAX_AGE = dict(prediction=15, perp=60)
 MIN_LEFT = 30             # Seconds left below which nobody can place an order with care.
@@ -181,6 +230,8 @@ def prediction(f, d, margin):
         sides[side] = dict(chance=p, ask=book['asks'][0][0] if book['asks'] else None, breakeven=buy and buy['breakeven'], edge=buy and round(p - buy['breakeven'], 4),
                            max_price=ceiling(p, d['fee'], margin, d['budget']), covers_budget=bool(buy and buy['covers_budget']))
     s, buy = sides[pick], d['sides'][pick]['buy']
+    ev = economics(s['chance'], buy['shares'], buy['spent'], margin) if buy else None
+    micro = liquidity(d['sides'][pick], buy, s['max_price'] or 0)
     why, verdict = [], 'WAIT'
     if not m.get('target') or m.get('target_from', 'venue') != 'venue':
         verdict, why = 'SKIP', ['missing or proxy settlement target']
@@ -192,15 +243,19 @@ def prediction(f, d, margin):
         why = [f'nobody sells {pick} right now']
     elif up is None or any(not b.get('asks') for b in d['sides'].values()):
         why = ['one side has no seller']
-    elif s['chance'] - buy['breakeven'] < margin - 1e-10:
+    elif ev['blocked'] == 'PAYOUT_LIMIT':
+        why = ['all-in cost reaches or exceeds the full payout']
+    elif ev['blocked']:
         why = [f'{pick} costs {s["breakeven"]:.3f} per share with the fee and the forecast gives {s["chance"]:.3f}, it needs a price of {s["max_price"]:.2f} or less']
     elif buy['price'] > s['max_price'] + 1e-10:
         why = ['average price exceeds the rounded price limit']
     elif not s['covers_budget']:
         why = ['the book cannot fill the whole budget near this price']
+    elif micro['blocked']:
+        why = [micro['blocked']]
     else:
         verdict, why = 'ENTER', [f'{pick} costs {s["breakeven"]:.3f} per share with the fee, {s["edge"]:.3f} below the forecast chance']
-    out = dict(side=pick, sides=sides, seconds_left=left, budget=d['budget'])
+    out = dict(side=pick, sides=sides, economics=ev, liquidity=micro, seconds_left=left, budget=d['budget'])
     if buy:
         out['ticket'] = dict(shares=buy['shares'], average_price=buy['price'], fee=buy['fee'], spent=buy['spent'], most_you_can_lose=buy['spent'], paid_if_right=buy['shares'])
     if d['implied_up'] is not None and buy:
@@ -273,6 +328,7 @@ def main(argv=None, clock=time.time):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('forecast', help='file written by forecast')
     p.add_argument('snapshot', help='snapshot of the same market read just now, or - for standard input')
+    p.add_argument('--calibration', help='prior resolved calls for the same binary model and horizon')
     p.add_argument('--margin', type=float, default=.02, help='how much the chance must beat the break-even rate, 0 to 0.5')
     p.add_argument('--stop', type=float, help='perp: price at which the idea is wrong')
     p.add_argument('--target', type=float, help='perp: price at which to take the gain')
@@ -295,6 +351,17 @@ def main(argv=None, clock=time.time):
             return say(head | dict(verdict='SKIP', why=['the forecast has no view: ' + '; '.join(f['reasons'])], watch=None))
         need(clock() < f['expiry'], 'the time of this forecast is over')
         need(f['made'] <= now and f['cancel'], 'invalid forecast time or no safeguards')
+        if a.calibration:
+            need(kind == 'prediction', 'calibration is for binary forecasts only')
+            data = load(a.calibration, 'calibration')
+            pick = f['leans']
+            need(all(data[k] == f['market'][k] for k in ('venue','coin','frame')), 'wrong calibration market')
+            need(all(str(r['id']) != str(f['market']['id']) for r in data['rows']), 'current session in history')
+            cal = calibrate(data['rows'],f['chance'][pick],f['made'])
+            head.update(calibration=cal, good_for='paper trades only, empirical calibration')
+            if cal['probability'] is None:
+                return say(head | dict(verdict='SKIP',why=['INSUFFICIENT_CALIBRATION'],watch=None,good_for_s=0))
+            f = dict(f, chance={k:cal['probability'] if k==pick else 1-cal['probability'] for k in f['chance']})
         hit = cancelled([(t, r) for t in f['cancel'] for r in rules(t, WATCHED[kind])], d)
         verdict, why, out, watch = prediction(f, d, a.margin) if kind == 'prediction' else perp(f, d, a.margin, a.stop, a.target, a.risk, a.fee_bp)
         if hit:

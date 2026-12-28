@@ -35,6 +35,10 @@ Works with Binance, Hyperliquid, Polymarket and Kalshi. Plain Python, nothing to
 
 [Install](#install) · [One session](#one-session-start-to-finish) · [The twelve](#the-twelve) · [Does it make money?](#does-it-make-money) · [Tiếng Việt](docs/HUONG-DAN.md)
 
+## Binary execution research
+
+[Decision Lab](skills/decision-lab/SKILL.md#calibrated-expected-value-and-execution-replay) checks a calibrated forecast against a decision book and an arrival book. Use `python3 skills/decision-lab/scripts/edge.py scenario.json` for an offline scenario. The [advisor](skills/trade-advisor/SKILL.md#evidence-and-costs) and watch share net expected value, payout, price limit, spread, depth and impact checks. No orders are sent.
+
 ## Research validation
 
 Run locally on a regularly spaced CSV with integer timestamps and five-minute returns in basis points. Use the appropriate time split for your own data. For a paired panel, the first column is time and every other column is candidate advantage relative to one frozen benchmark.

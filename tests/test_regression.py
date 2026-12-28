@@ -185,7 +185,8 @@ class Lessons(unittest.TestCase):
             with unittest.mock.patch.object(build, 'ROOT', dest), contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(build.main(['--zip','--offline']), 0)
             with zipfile.ZipFile(dest/'dist/offline/decision-lab.zip') as archive:
-                self.assertEqual(len(archive.namelist()),4)
+                self.assertEqual(len(archive.namelist()),5)
+                self.assertIn('decision-lab/scripts/edge.py',archive.namelist())
                 archive.extractall(dest/'clean path')
             cwd = dest/'clean path/decision-lab'
             result = subprocess.check_output([sys.executable, 'scripts/lab.py', 'audit', 'assets/demo.csv'], cwd=cwd)

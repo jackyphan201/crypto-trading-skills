@@ -30,6 +30,8 @@ def prediction(f, d, margin):
         sides[side] = dict(chance=p, ask=book['asks'][0][0] if book['asks'] else None, breakeven=buy and buy['breakeven'], edge=buy and round(p - buy['breakeven'], 4),
                            max_price=ceiling(p, d['fee'], margin, d['budget']), covers_budget=bool(buy and buy['covers_budget']))
     s, buy = sides[pick], d['sides'][pick]['buy']
+    ev = economics(s['chance'], buy['shares'], buy['spent'], margin) if buy else None
+    micro = liquidity(d['sides'][pick], buy, s['max_price'] or 0)
     why, verdict = [], 'WAIT'
     if not m.get('target') or m.get('target_from', 'venue') != 'venue':
         verdict, why = 'SKIP', ['missing or proxy settlement target']
@@ -41,15 +43,19 @@ def prediction(f, d, margin):
         why = [f'nobody sells {pick} right now']
     elif up is None or any(not b.get('asks') for b in d['sides'].values()):
         why = ['one side has no seller']
-    elif s['chance'] - buy['breakeven'] < margin - 1e-10:
+    elif ev['blocked'] == 'PAYOUT_LIMIT':
+        why = ['all-in cost reaches or exceeds the full payout']
+    elif ev['blocked']:
         why = [f'{pick} costs {s["breakeven"]:.3f} per share with the fee and the forecast gives {s["chance"]:.3f}, it needs a price of {s["max_price"]:.2f} or less']
     elif buy['price'] > s['max_price'] + 1e-10:
         why = ['average price exceeds the rounded price limit']
     elif not s['covers_budget']:
         why = ['the book cannot fill the whole budget near this price']
+    elif micro['blocked']:
+        why = [micro['blocked']]
     else:
         verdict, why = 'ENTER', [f'{pick} costs {s["breakeven"]:.3f} per share with the fee, {s["edge"]:.3f} below the forecast chance']
-    out = dict(side=pick, sides=sides, seconds_left=left, budget=d['budget'])
+    out = dict(side=pick, sides=sides, economics=ev, liquidity=micro, seconds_left=left, budget=d['budget'])
     if buy:
         out['ticket'] = dict(shares=buy['shares'], average_price=buy['price'], fee=buy['fee'], spent=buy['spent'], most_you_can_lose=buy['spent'], paid_if_right=buy['shares'])
     if d['implied_up'] is not None and buy:

@@ -28,6 +28,12 @@ python3 <prediction-market-data>/scripts/prediction.py snapshot --asset BTC --fr
 
 The budget is the one given to the snapshot. Use the amount the user named. If none was supplied, ask once or switch to an explicitly synthetic lesson.
 
+### Evidence and costs
+
+For empirical calibration append `--calibration prior.json`. Supply schema calibration/1, venue, coin, frame and rows of id, decision, settled (UTC seconds), p (selected side probability) and won (Boolean). Use one model and horizon, and only outcomes available strictly before this forecast. Group by raw probability decile, adding ten prior cases at the bin midpoint. Fewer than 30 rows or three bin members gives SKIP. Without this option explicitly label probabilities uncalibrated. Apply the existing adverse market adjustment after calibration.
+
+For binary shares report economics.expected_net, ev_per_share and net_if_right on executable size. A margin of zero still requires positive EV. Check liquidity.spread, depth_at_limit, impact and imbalance_5. Reject missing or crossed depth, spread above 0.04, insufficient size within limit or VWAP impact above 0.01. These are research defaults. Venue fees come from the snapshot. Use `decision-lab` for a separate premium-fee stress test with additional slippage and delayed book replay. Never treat a model score as an order.
+
 ## Perp
 
 ```bash

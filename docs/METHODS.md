@@ -33,3 +33,11 @@ Record experiment ID, data revision, venue, settlement feed, instrument, currenc
 - [Gneiting & Raftery](https://doi.org/10.1198/016214506000001437) motivate proper probability scores.
 - [Sullivan, Timmermann & White](https://doi.org/10.1111/0022-1082.00163) address data snooping across technical rules.
 - [Bajgrowicz & Scaillet](https://ideas.repec.org/a/eee/jfinec/v106y2012i3p473-491.html) motivate cost and persistence checks.
+
+## Binary execution and calibration
+
+Use [Decision Lab](../skills/decision-lab/SKILL.md#calibrated-expected-value-and-execution-replay) for a frozen, matched history. For raw selected-side score p let b = min(9, floor(10p)). In that bin with n observations and w wins, estimate (w+b+0.5)/(n+10). This is a fixed prior centered at the bin midpoint with strength ten. It can distort extreme probabilities. Check paired Brier scores, opportunity counts and coverage on later dates. Never select history by successful execution. The history must include only one version and horizon and exclude the current contract.
+
+At decision, upper bound the raw ask by (estimated payout − margin)/(1 + premium fee fraction) − additional slippage. The delay check cannot raise this limit. Walk the asks up to budget, charge fees and reject a partial book, excessive spread or impact. The five-level imbalance is displayed resting quantity, not executed flow. Missing depth precludes an executable result. Historical trades can support a separate sensitivity study only. A cost floor at the full unit payout blocks even a perfect forecast. Restrict this model to two-outcome unit payouts without fractional settlement.
+
+The advisor uses its venue-specific fee calculator and a conservative adverse update when the market moves. Its empirical history is optional and identified in the response. The watch rechecks the advisor's binary constraints. Neither branch places orders.
