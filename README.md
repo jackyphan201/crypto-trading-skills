@@ -35,6 +35,17 @@ Works with Binance, Hyperliquid, Polymarket and Kalshi. Plain Python, nothing to
 
 [Install](#install) · [One session](#one-session-start-to-finish) · [The twelve](#the-twelve) · [Does it make money?](#does-it-make-money) · [Tiếng Việt](docs/HUONG-DAN.md)
 
+## Research validation
+
+Run locally on a regularly spaced CSV with integer timestamps and five-minute returns in basis points. Use the appropriate time split for your own data. For a paired panel, the first column is time and every other column is candidate advantage relative to one frozen benchmark.
+
+```sh
+python3 skills/strategy-check/scripts/validate.py features.csv --column S --train 4032 --first 8640 --step 1440 --group 288 --draws 4999
+python3 skills/strategy-check/scripts/validate.py panel.csv --panel --block 3 --draws 4999
+```
+
+See [validation protocol](skills/strategy-check/SKILL.md#volatility-research-and-whites-reality-check). GARCH models conditional variance. The maximum statistic tests the candidate family jointly. A lower variance loss does not establish trading profits.
+
 ## Install
 
 ```bash

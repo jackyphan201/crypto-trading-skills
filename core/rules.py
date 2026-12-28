@@ -10,7 +10,7 @@ def rules(text, names):
     out = []
     for part in text.split(','):
         m = RULE.fullmatch(part)
-        need(m, f'write a condition as "name < number", not "{part.strip()}"')
+        need(m, "write a condition using a field, comparator and number, e.g. price < 100")
         need(m[1] in names, f'unknown name {m[1]}, use one of: {", ".join(names)}')
         out.append((m[1], m[2], float(m[3])))
     return out

@@ -365,14 +365,23 @@ def main(argv=None, reader=None):
     v = r.gather(dict(account=ready)).get('account')
     if not v:
         return say(head | dict(rows=[]) | r.footer(a.venue), False, bool(r.held))
-    jobs = dict(positions=dict(perp='perp_positions', prediction='prediction_positions'), history=dict(perp='perp_fills', prediction='prediction_settled'), check=dict(perp='perp_positions', prediction='prediction_positions'))[a.command]
-    extra = dict(perp_fills=(a.symbol.upper(), a.limit), prediction_settled=(a.limit,))
-    offered = {k: m for k, m in jobs.items() if hasattr(v, m)}
-    got = r.gather({k: (lambda m=m: list(getattr(v, m)(*extra.get(m, ())))) for k, m in offered.items()})
+    # Explicit read-only operations. No method names from data or CLI strings.
+    offered = {}
+    if a.command == 'history':
+        if hasattr(v, 'perp_fills'):
+            offered['perp'] = lambda: list(v.perp_fills(a.symbol.upper(), a.limit))
+        if hasattr(v, 'prediction_settled'):
+            offered['prediction'] = lambda: list(v.prediction_settled(a.limit))
+    else:
+        if hasattr(v, 'perp_positions'):
+            offered['perp'] = lambda: list(v.perp_positions())
+        if hasattr(v, 'prediction_positions'):
+            offered['prediction'] = lambda: list(v.prediction_positions())
+    got = r.gather(offered)
     rows = [x for k in offered for x in got.get(k, [])]
     if a.command == 'check':
         return say(head | dict(open_positions=len(rows) if got else None, note='An address without activity and a wrong address look the same. If you expect positions, compare the address again.') | r.footer(a.venue), bool(got), bool(r.held))
-    return say(head | dict(read=sorted(got), rows=rows, not_published=sorted(set(jobs) - set(offered))) | r.footer(a.venue), bool(got), bool(r.held))
+    return say(head | dict(read=sorted(got), rows=rows, not_published=sorted({'perp', 'prediction'} - set(offered))) | r.footer(a.venue), bool(got), bool(r.held))
 
 
 if __name__ == '__main__':

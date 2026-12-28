@@ -9,12 +9,6 @@ def probability(z):
     return min(.995, max(.005, cdf(z)))
 
 
-def shifted(p, push, step):
-    """Move a chance by a push of -2 to 2. One push changes the odds by the same factor wherever p stands."""
-    v = min(.98, max(.02, p))
-    return min(.98, max(.02, 1 / (1 + math.exp(-(math.log(v / (1 - v)) + step * push)))))
-
-
 def wilson(wins, n):
     """95% interval of a win rate."""
     if not n:

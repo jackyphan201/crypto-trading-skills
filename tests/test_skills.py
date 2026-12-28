@@ -297,7 +297,7 @@ class Repository(unittest.TestCase):
             names = {a.name.split('.')[0] for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names} | {n.module.split('.')[0] for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
             called = {n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
             allowed = {'argparse', 'calendar', 'concurrent', 'datetime', 'email', 'hashlib', 'json', 'math', 'operator', 'random', 're', 'statistics', 'sys', 'time', 'urllib', 'xml'}
-            if skill == 'decision-lab':
+            if skill in ('decision-lab', 'strategy-check'):
                 allowed.add('csv')
             if skill == 'connect-exchange':     # The only script that has both a file and the network.
                 allowed |= {'hmac', 'os', 'pathlib', 'stat'}
