@@ -1,4 +1,11 @@
-# Trading Desk: hướng dẫn tiếng Việt
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="img/hero-dark.svg">
+    <img src="img/hero-light.svg" width="900" alt="Biểu đồ nến BTC có đường trung bình, khối lượng và RSI, bên cạnh là câu trả lời của agent: vào lệnh ở giá 62 xu trở xuống. Giá trong ảnh là giá ví dụ.">
+  </picture>
+</p>
+
+# Crypto Trading Skills: hướng dẫn tiếng Việt
 
 12 skill cho Codex, Gemini, Claude và các agent có thể đọc Markdown, dùng cho thị trường Up/Down và perp. Bạn hỏi một lệnh có đáng giá không, Claude trả lời kèm mức giá cao nhất nên mua, rồi ghi sổ để sau này biết nhận định đó đúng hay sai.
 
@@ -27,11 +34,11 @@ Dùng đúng [CSV mẫu](../skills/decision-lab/assets/demo.csv), thời gian Un
 Cần Python 3.9 trở lên, không phải cài thêm thư viện.
 
 ```bash
-git clone https://github.com/jackyphan201/market-api-skills.git
+git clone https://github.com/jackyphan201/crypto-trading-skills.git
 ```
 
 ```bash
-mkdir -p ~/.claude/skills && cp -R market-api-skills/skills/* ~/.claude/skills/
+mkdir -p ~/.claude/skills && cp -R crypto-trading-skills/skills/* ~/.claude/skills/
 ```
 
 Mở phiên Claude Code mới rồi gõ, ví dụ: "Chạy trading desk cho phiên BTC 5 phút này, lệnh mô phỏng, 10 đô".

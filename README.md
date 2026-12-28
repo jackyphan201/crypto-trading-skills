@@ -1,15 +1,76 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/img/hero-dark.svg">
-    <img src="docs/img/hero-light.svg" width="900" alt="Up costs 62 cents. The market says 61.0%, break-even is 62.8%, the forecast says 65.2%, so enter at 62 cents or less. Example with made-up prices.">
+    <img src="docs/img/hero-light.svg" width="900" alt="A BTC candlestick chart with moving averages, volume and RSI, next to a chat with your agent. Is Up worth 62 cents? Enter at 62 cents or less. The forecast says 65.2%, break-even is 62.8%, the market says 61.0%. Made-up prices.">
   </picture>
 </p>
 
-# Trading Desk
+# Crypto Trading Skills
 
-Twelve agent skills for paper analysis of binary markets and perpetual futures. Learn on synthetic data, inspect a quote or compare forecasting models.
+Twelve trading skills for Claude, Codex and Gemini, made for crypto perps and up/down markets. Ask whether a trade is worth its price, get the highest price to pay and the size that fits your risk, and find out later whether the call was any good. Paper trades only.
 
-| Start here | First task | Output |
+[![test](https://github.com/jackyphan201/crypto-trading-skills/actions/workflows/test.yml/badge.svg)](https://github.com/jackyphan201/crypto-trading-skills/actions/workflows/test.yml)
+[![MIT license](https://img.shields.io/badge/license-MIT-0969da)](LICENSE)
+
+Works with Binance, Hyperliquid, Polymarket and Kalshi. Plain Python, nothing to `pip install`, no key needed for market data. It can't place an order.
+
+[What you can ask](#what-you-can-ask) · [Install](#install) · [Start here](#start-here) · [One session](#one-session-start-to-finish) · [The twelve](#the-twelve) · [Does it make money?](#does-it-make-money) · [Tiếng Việt](docs/HUONG-DAN.md)
+
+## What you can ask
+
+### "Where do I get in, and where am I wrong?"
+
+Name a stop, a target and the most you're willing to lose. [trade-advisor](skills/trade-advisor/SKILL.md) works out the size and how often the target has to come first to pay for the trade. [trade-watch](skills/trade-watch/SKILL.md) tells you when the price reaches either one.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/plan-dark.svg">
+    <img src="docs/img/plan-light.svg" width="900" alt="A 15-minute BTC chart with a long trade: entry 50,459, stop 50,200, target 51,200. The size is 0.0640 BTC, so the stop costs 20 dollars. Break-even 31.3%, forecast 33.4%. Made-up prices.">
+  </picture>
+</p>
+
+### "What will this order really cost me?"
+
+[perp-market-data](skills/perp-market-data/SKILL.md) walks the live order book with your order size and returns the average fill, next to funding, open interest and momentum.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/book-dark.svg">
+    <img src="docs/img/book-light.svg" width="900" alt="An order book with its depth curve. A 50,000 dollar market buy takes six ask levels and fills 1.3 basis points above the middle. Made-up prices.">
+  </picture>
+</p>
+
+### "Are my calls any good?"
+
+[trade-journal](skills/trade-journal/SKILL.md) locks each call before the result exists, then scores it after fees. Being up $45 after 60 trades can still be luck, and it will say so.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/journal-dark.svg">
+    <img src="docs/img/journal-light.svg" width="900" alt="Profit and loss of 60 paper trades. Win rate 66.7%, break-even 61.9%, net plus 45.60 dollars, 27% odds of plain luck. Verdict: not enough data. Made-up trades.">
+  </picture>
+</p>
+
+The charts are drawings. The skills answer in text, inside your agent session.
+
+## Install
+
+```bash
+git clone https://github.com/jackyphan201/crypto-trading-skills.git
+mkdir -p ~/.claude/skills && cp -R crypto-trading-skills/skills/* ~/.claude/skills/
+```
+
+Start a new Claude Code session and type:
+
+```text
+Run the trading desk on this 5-minute BTC session. Paper trade, $10.
+```
+
+You need Python 3.9 or later.
+
+## Start here
+
+| You are | First task | Output |
 |---|---|---|
 | Beginner | “Teach me with one synthetic share.” | Cost, win/loss and break-even |
 | Analyst | “Check this paper scenario using my budget and deadline.” | Evidence, invalidation and an expiring simulation |
@@ -27,43 +88,6 @@ python3 skills/decision-lab/scripts/lab.py audit skills/decision-lab/assets/demo
 The first command returns SKIP at 62.76% break-even. The second replays hypothetical purchases. Only S1 is common. Neither is evidence of profit. For a portable lab run `python3 tools/build.py --zip --offline`. Extract dist/offline/decision-lab.zip and run from the decision-lab folder.
 
 For Codex use AGENTS.md. Gemini and Claude entry files point to the same instructions. If the host does not load those files automatically, explicitly provide AGENTS.md and the relevant SKILL.md. No background jobs are assumed.
-
-[![test](https://github.com/jackyphan201/market-api-skills/actions/workflows/test.yml/badge.svg)](https://github.com/jackyphan201/market-api-skills/actions/workflows/test.yml)
-[![MIT license](https://img.shields.io/badge/license-MIT-0f766e)](LICENSE)
-
-Works with Binance, Hyperliquid, Polymarket and Kalshi. Plain Python, nothing to `pip install`, no key needed for market data. It can't place an order.
-
-[Install](#install) · [One session](#one-session-start-to-finish) · [The twelve](#the-twelve) · [Does it make money?](#does-it-make-money) · [Tiếng Việt](docs/HUONG-DAN.md)
-
-## Binary execution research
-
-[Decision Lab](skills/decision-lab/SKILL.md#calibrated-expected-value-and-execution-replay) checks a calibrated forecast against a decision book and an arrival book. Use `python3 skills/decision-lab/scripts/edge.py scenario.json` for an offline scenario. The [advisor](skills/trade-advisor/SKILL.md#evidence-and-costs) and watch share net expected value, payout, price limit, spread, depth and impact checks. No orders are sent.
-
-## Research validation
-
-Run locally on a regularly spaced CSV with integer timestamps and five-minute returns in basis points. Use the appropriate time split for your own data. For a paired panel, the first column is time and every other column is candidate advantage relative to one frozen benchmark.
-
-```sh
-python3 skills/strategy-check/scripts/validate.py features.csv --column S --train 4032 --first 8640 --step 1440 --group 288 --draws 4999
-python3 skills/strategy-check/scripts/validate.py panel.csv --panel --block 3 --draws 4999
-```
-
-See [validation protocol](skills/strategy-check/SKILL.md#volatility-research-and-whites-reality-check). GARCH models conditional variance. The maximum statistic tests the candidate family jointly. A lower variance loss does not establish trading profits.
-
-## Install
-
-```bash
-git clone https://github.com/jackyphan201/market-api-skills.git
-mkdir -p ~/.claude/skills && cp -R market-api-skills/skills/* ~/.claude/skills/
-```
-
-Start a new Claude Code session and type:
-
-```text
-Run the trading desk on this 5-minute BTC session. Paper trade, $10.
-```
-
-You need Python 3.9 or later.
 
 ## One session, start to finish
 
@@ -110,6 +134,21 @@ At 63 cents the answer would have been WAIT, with the price that would change it
   </picture>
 </p>
 
+## Binary execution research
+
+[Decision Lab](skills/decision-lab/SKILL.md#calibrated-expected-value-and-execution-replay) checks a calibrated forecast against a decision book and an arrival book. Use `python3 skills/decision-lab/scripts/edge.py scenario.json` for an offline scenario. The [advisor](skills/trade-advisor/SKILL.md#evidence-and-costs) and watch share net expected value, payout, price limit, spread, depth and impact checks. No orders are sent.
+
+## Research validation
+
+Run locally on a regularly spaced CSV with integer timestamps and five-minute returns in basis points. Use the appropriate time split for your own data. For a paired panel, the first column is time and every other column is candidate advantage relative to one frozen benchmark.
+
+```sh
+python3 skills/strategy-check/scripts/validate.py features.csv --column S --train 4032 --first 8640 --step 1440 --group 288 --draws 4999
+python3 skills/strategy-check/scripts/validate.py panel.csv --panel --block 3 --draws 4999
+```
+
+See [validation protocol](skills/strategy-check/SKILL.md#volatility-research-and-whites-reality-check). GARCH models conditional variance. The maximum statistic tests the candidate family jointly. A lower variance loss does not establish trading profits.
+
 ## Does it make money?
 
 We don't know. The forecast method has not been shown to beat the market, and every forecast it makes says `"tested": false`.
@@ -151,6 +190,7 @@ python3 tools/build.py                    # copy the shared parts into each skil
 python3 -m unittest discover tests        # offline, about two seconds
 python3 tests/live.py                     # call every endpoint once
 python3 tools/build.py --zip              # one ZIP per skill and one for the pack
+python3 tools/draw.py                     # redraw the chart pictures
 ```
 
 **Distribution check.** If any required source is blocked the full build exits 1 and writes no commercial ZIP. Nothing is published. Run `python3 tools/build.py --zip --for-sale`, which leaves out every source whose terms don't allow a paid product. As of 25 December 2026 that removes all four venues, so get written permission first and record it in `standard/sources.json`. The [standard](standard/STANDARD.md#9-selling-a-skill) has the details.

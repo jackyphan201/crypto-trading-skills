@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="540" viewBox="0 0 1280 540" role="img" aria-labelledby="t d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title id="t">What a 50,000 dollar market buy costs</title><desc id="d">An order book with its depth curve. A market buy of 50,000 dollars takes the first 6 ask levels and fills at 50,466.6 on average, 1.3 basis points above the middle. Made-up prices.</desc>
+<rect x="1.0" y="1.0" width="1278.0" height="538.0" fill="#ffffff" rx="16" stroke="#d1d9e0" stroke-width="1.5"/>
+<text x="40.0" y="54.0" font-size="22" fill="#1f2328" font-weight="700">Order book depth</text>
+<text x="240.0" y="54.0" font-size="20" fill="#59636e">What would a $50k market buy cost me?</text>
+<line x1="40.0" y1="460.0" x2="740.0" y2="460.0" stroke="#eaeef2" stroke-width="1.5"/>
+<line x1="40.0" y1="366.7" x2="740.0" y2="366.7" stroke="#eaeef2" stroke-width="1.5"/>
+<text x="748.0" y="372.7" font-size="17" fill="#59636e" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace">5</text>
+<line x1="40.0" y1="273.4" x2="740.0" y2="273.4" stroke="#eaeef2" stroke-width="1.5"/>
+<text x="748.0" y="279.4" font-size="17" fill="#59636e" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace">10</text>
+<line x1="40.0" y1="180.1" x2="740.0" y2="180.1" stroke="#eaeef2" stroke-width="1.5"/>
+<text x="748.0" y="186.1" font-size="17" fill="#59636e" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace">15</text>
+<path d="M386.6 460.0L386.6 460.0L386.6 458.7L373.2 458.7L373.2 456.4L359.7 456.4L359.7 453.7L346.2 453.7L346.2 449.6L332.8 449.6L332.8 444.3L319.3 444.3L319.3 438.8L305.9 438.8L305.9 430.6L292.4 430.6L292.4 425.9L278.9 425.9L278.9 415.1L265.5 415.1L265.5 407.8L252.0 407.8L252.0 400.1L238.6 400.1L238.6 392.5L225.1 392.5L225.1 375.1L211.6 375.1L211.6 358.3L198.2 358.3L198.2 350.4L184.7 350.4L184.7 328.9L171.2 328.9L171.2 313.3L157.8 313.3L157.8 294.1L144.3 294.1L144.3 280.3L130.9 280.3L130.9 263.5L117.4 263.5L117.4 245.0L103.9 245.0L103.9 228.8L90.5 228.8L90.5 216.8L77.0 216.8L77.0 189.5L63.6 189.5L63.6 171.7L50.1 171.7L50.1 137.9L40.0 137.9L40.0 460.0Z" fill="#1a7f37" opacity="0.18"/>
+<path d="M386.6 460.0L386.6 460.0L386.6 458.7L373.2 458.7L373.2 456.4L359.7 456.4L359.7 453.7L346.2 453.7L346.2 449.6L332.8 449.6L332.8 444.3L319.3 444.3L319.3 438.8L305.9 438.8L305.9 430.6L292.4 430.6L292.4 425.9L278.9 425.9L278.9 415.1L265.5 415.1L265.5 407.8L252.0 407.8L252.0 400.1L238.6 400.1L238.6 392.5L225.1 392.5L225.1 375.1L211.6 375.1L211.6 358.3L198.2 358.3L198.2 350.4L184.7 350.4L184.7 328.9L171.2 328.9L171.2 313.3L157.8 313.3L157.8 294.1L144.3 294.1L144.3 280.3L130.9 280.3L130.9 263.5L117.4 263.5L117.4 245.0L103.9 245.0L103.9 228.8L90.5 228.8L90.5 216.8L77.0 216.8L77.0 189.5L63.6 189.5L63.6 171.7L50.1 171.7L50.1 137.9L40.0 137.9" fill="none" stroke="#1a7f37" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M393.4 460.0L393.4 460.0L393.4 459.2L406.8 459.2L406.8 457.5L420.3 457.5L420.3 455.0L433.8 455.0L433.8 449.0L447.2 449.0L447.2 443.5L460.7 443.5L460.7 437.7L474.1 437.7L474.1 433.2L487.6 433.2L487.6 426.1L501.1 426.1L501.1 414.4L514.5 414.4L514.5 403.2L528.0 403.2L528.0 393.9L541.4 393.9L541.4 379.6L554.9 379.6L554.9 364.4L568.4 364.4L568.4 349.6L581.8 349.6L581.8 336.2L595.3 336.2L595.3 322.5L608.8 322.5L608.8 299.9L622.2 299.9L622.2 283.0L635.7 283.0L635.7 259.0L649.1 259.0L649.1 233.6L662.6 233.6L662.6 214.2L676.1 214.2L676.1 192.4L689.5 192.4L689.5 177.9L703.0 177.9L703.0 150.8L716.4 150.8L716.4 136.7L729.9 136.7L729.9 117.4L740.0 117.4L740.0 460.0Z" fill="#cf222e" opacity="0.18"/>
+<path d="M393.4 460.0L393.4 460.0L393.4 459.2L406.8 459.2L406.8 457.5L420.3 457.5L420.3 455.0L433.8 455.0L433.8 449.0L447.2 449.0L447.2 443.5L460.7 443.5L460.7 437.7L474.1 437.7L474.1 433.2L487.6 433.2L487.6 426.1L501.1 426.1L501.1 414.4L514.5 414.4L514.5 403.2L528.0 403.2L528.0 393.9L541.4 393.9L541.4 379.6L554.9 379.6L554.9 364.4L568.4 364.4L568.4 349.6L581.8 349.6L581.8 336.2L595.3 336.2L595.3 322.5L608.8 322.5L608.8 299.9L622.2 299.9L622.2 283.0L635.7 283.0L635.7 259.0L649.1 259.0L649.1 233.6L662.6 233.6L662.6 214.2L676.1 214.2L676.1 192.4L689.5 192.4L689.5 177.9L703.0 177.9L703.0 150.8L716.4 150.8L716.4 136.7L729.9 136.7L729.9 117.4L740.0 117.4" fill="none" stroke="#cf222e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M393.4 460.0L393.4 460.0L393.4 459.2L406.8 459.2L406.8 457.5L420.3 457.5L420.3 455.0L433.8 455.0L433.8 449.0L447.2 449.0L447.2 443.5L460.7 443.5L460.7 441.5L460.7 460.0Z" fill="#cf222e" opacity="0.55"/>
+<line x1="390.0" y1="82.0" x2="390.0" y2="460.0" stroke="#59636e" stroke-width="2" stroke-dasharray="6 6"/>
+<line x1="446.7" y1="435.5" x2="446.7" y2="379.5" stroke="#1f2328" stroke-width="1.5"/>
+<text x="438.7" y="345.5" font-size="19" fill="#1f2328" font-weight="700">your $50k</text>
+<text x="438.7" y="368.5" font-size="17" fill="#59636e">takes 6 levels</text>
+<text x="390.0" y="486.0" font-size="17" fill="#59636e" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle">mid 50,460</text>
+<text x="130.0" y="486.0" font-size="18" fill="#1a7f37" font-weight="700">bids</text>
+<text x="650.0" y="486.0" font-size="18" fill="#cf222e" font-weight="700" text-anchor="end">asks</text>
+<text x="740.0" y="486.0" font-size="17" fill="#59636e" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace">BTC</text>
+<rect x="780.0" y="30.0" width="460.0" height="444.0" fill="#f6f8fa" rx="14" stroke="#d1d9e0" stroke-width="1.5"/>
+<text x="804.0" y="62.0" font-size="17" fill="#59636e">Price</text>
+<text x="1216.0" y="62.0" font-size="17" fill="#59636e" text-anchor="end">Size</text>
+<rect x="1005.3" y="69.0" width="218.7" height="24.0" fill="#cf222e" rx="3" opacity="0.22"/>
+<text x="804.0" y="88.0" font-size="18" fill="#cf222e" font-weight="700" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace">50,470.5</text>
+<text x="1216.0" y="88.0" font-size="18" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" text-anchor="end">0.309</text>
+<rect x="1015.9" y="96.0" width="208.1" height="24.0" fill="#cf222e" rx="3" opacity="0.22"/>
+<text x="804.0" y="115.0" font-size="18" fill="#cf222e" font-weight="700" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace">50,468.5</text>
+<text x="1216.0" y="115.0" font-size="18" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" text-anchor="end">0.294</text>
+<rect x="994.0" y="123.0" width="230.0" height="24.0" fill="#cf222e" rx="3" opacity="0.22"/>
+<text x="804.0" y="142.0" font-size="18" fill="#cf222e" font-weight="700" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace">50,466.5</text>
+<text x="1216.0" y="142.0" font-size="18" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" text-anchor="end">0.325</text>
+<rect x="1129.2" y="150.0" width="94.8" height="24.0" fill="#cf222e" rx="3" opacity="0.22"/>
+<text x="804.0" y="169.0" font-size="18" fill="#cf222e" font-weight="700" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace">50,464.5</text>
+<text x="1216.0" y="169.0" font-size="18" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" text-anchor="end">0.134</text>
+<rect x="1159.6" y="177.0" width="64.4" height="24.0" fill="#cf222e" rx="3" opacity="0.22"/>
+<text x="804.0" y="196.0" font-size="18" fill="#cf222e" font-weight="700" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace">50,462.5</text>
+<text x="1216.0" y="196.0" font-size="18" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" text-anchor="end">0.091</text>
+<rect x="1194.3" y="204.0" width="29.7" height="24.0" fill="#cf222e" rx="3" opacity="0.22"/>
+<text x="804.0" y="223.0" font-size="18" fill="#cf222e" font-weight="700" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace">50,460.5</text>
+<text x="1216.0" y="223.0" font-size="18" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" text-anchor="end">0.042</text>
+<rect x="1173.8" y="243.0" width="50.2" height="24.0" fill="#1a7f37" rx="3" opacity="0.22"/>
+<text x="804.0" y="262.0" font-size="18" fill="#1a7f37" font-weight="700" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace">50,459.5</text>
+<text x="1216.0" y="262.0" font-size="18" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" text-anchor="end">0.071</text>
+<rect x="1137.0" y="270.0" width="87.0" height="24.0" fill="#1a7f37" rx="3" opacity="0.22"/>
+<text x="804.0" y="289.0" font-size="18" fill="#1a7f37" font-weight="700" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace">50,457.5</text>
+<text x="1216.0" y="289.0" font-size="18" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" text-anchor="end">0.123</text>
+<rect x="1124.2" y="297.0" width="99.8" height="24.0" fill="#1a7f37" rx="3" opacity="0.22"/>
+<text x="804.0" y="316.0" font-size="18" fill="#1a7f37" font-weight="700" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace">50,455.5</text>
+<text x="1216.0" y="316.0" font-size="18" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" text-anchor="end">0.141</text>
+<rect x="1065.5" y="324.0" width="158.5" height="24.0" fill="#1a7f37" rx="3" opacity="0.22"/>
+<text x="804.0" y="343.0" font-size="18" fill="#1a7f37" font-weight="700" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace">50,453.5</text>
+<text x="1216.0" y="343.0" font-size="18" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" text-anchor="end">0.224</text>
+<rect x="1023.0" y="351.0" width="201.0" height="24.0" fill="#1a7f37" rx="3" opacity="0.22"/>
+<text x="804.0" y="370.0" font-size="18" fill="#1a7f37" font-weight="700" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace">50,451.5</text>
+<text x="1216.0" y="370.0" font-size="18" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" text-anchor="end">0.284</text>
+<line x1="804.0" y1="238.0" x2="1216.0" y2="238.0" stroke="#d1d9e0" stroke-width="1.5"/>
+<text x="804.0" y="424.0" font-size="19" fill="#59636e">Average fill</text>
+<text x="1216.0" y="424.0" font-size="19" fill="#1f2328" font-weight="700" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" text-anchor="end">50,466.6</text>
+<text x="804.0" y="456.0" font-size="19" fill="#59636e">Above the middle</text>
+<text x="1216.0" y="456.0" font-size="19" fill="#1f2328" font-weight="700" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" text-anchor="end">1.3 bp, $6.56</text>
+<text x="40.0" y="516.0" font-size="17" fill="#59636e">Drawing with made-up prices. Trading fees come on top.</text>
+</svg>

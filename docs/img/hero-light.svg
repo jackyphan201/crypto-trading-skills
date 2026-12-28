@@ -1,22 +1,211 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400" viewBox="0 0 1200 400" role="img" aria-labelledby="t d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
-<title id="t">Up costs 62 cents. Is it worth it?</title>
-<desc id="d">Example with made-up prices. The market gives Up a 61.0% chance. With the fee, 62.8% is needed to break even. The forecast says 65.2%, so the advice is to enter at 62 cents or less.</desc>
-<rect x="1" y="1" width="1198" height="398" rx="18" fill="#ffffff" stroke="#d0d7de" stroke-width="2"/>
-<text x="60" y="84" font-size="46" font-weight="700" fill="#1f2328" text-anchor="start">Up costs 62¢. Is it worth it?</text>
-<text x="60" y="124" font-size="23" font-weight="400" fill="#59636e" text-anchor="start">Eleven skills work it out, tell you the highest price to pay, and keep the score.</text>
-<rect x="90" y="278" width="486" height="28" rx="4" fill="#ffd8d3"/>
-<rect x="576" y="278" width="247" height="28" fill="#b6e3dc"/>
-<line x1="90" y1="306" x2="1110" y2="306" stroke="#818b98" stroke-width="2"/>
-<line x1="90" y1="306" x2="90" y2="314" stroke="#818b98" stroke-width="2"/><text x="90" y="340" font-size="18" font-weight="400" fill="#59636e" text-anchor="middle">58%</text><line x1="294" y1="306" x2="294" y2="314" stroke="#818b98" stroke-width="2"/><text x="294" y="340" font-size="18" font-weight="400" fill="#59636e" text-anchor="middle">60%</text><line x1="498" y1="306" x2="498" y2="314" stroke="#818b98" stroke-width="2"/><text x="498" y="340" font-size="18" font-weight="400" fill="#59636e" text-anchor="middle">62%</text><line x1="702" y1="306" x2="702" y2="314" stroke="#818b98" stroke-width="2"/><text x="702" y="340" font-size="18" font-weight="400" fill="#59636e" text-anchor="middle">64%</text><line x1="906" y1="306" x2="906" y2="314" stroke="#818b98" stroke-width="2"/><text x="906" y="340" font-size="18" font-weight="400" fill="#59636e" text-anchor="middle">66%</text><line x1="1110" y1="306" x2="1110" y2="314" stroke="#818b98" stroke-width="2"/><text x="1110" y="340" font-size="18" font-weight="400" fill="#59636e" text-anchor="middle">68%</text>
-<text x="104" y="298" font-size="18" font-weight="400" fill="#1f2328" text-anchor="start">loses money</text>
-<line x1="396" y1="236" x2="396" y2="306" stroke="#59636e" stroke-width="3"/>
-<line x1="576" y1="236" x2="576" y2="306" stroke="#1f2328" stroke-width="3"/>
-<line x1="823" y1="236" x2="823" y2="306" stroke="#0f766e" stroke-width="3"/>
-<circle cx="823" cy="292" r="11" fill="#0f766e" stroke="#ffffff" stroke-width="3"/>
-<text x="396" y="200" font-size="18" font-weight="400" fill="#59636e" text-anchor="middle">Market</text><text x="396" y="226" font-size="24" font-weight="600" fill="#1f2328" text-anchor="middle">61.0%</text>
-<text x="576" y="200" font-size="18" font-weight="400" fill="#59636e" text-anchor="middle">Break-even</text><text x="576" y="226" font-size="24" font-weight="600" fill="#1f2328" text-anchor="middle">62.8%</text>
-<text x="823" y="200" font-size="18" font-weight="400" fill="#59636e" text-anchor="middle">Forecast</text><text x="823" y="226" font-size="24" font-weight="700" fill="#0f766e" text-anchor="middle">65.2%</text>
-<rect x="900" y="196" width="240" height="52" rx="26" fill="#0f766e"/>
-<text x="1020" y="229" font-size="21" font-weight="700" fill="#ffffff" text-anchor="middle">ENTER up to 62¢</text>
-<text x="60" y="378" font-size="16" font-weight="400" fill="#59636e" text-anchor="start">Made-up prices. The forecast method is untested, so this would be a paper trade.</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="680" viewBox="0 0 1280 680" role="img" aria-labelledby="t d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title id="t">Crypto trading skills for AI agents</title><desc id="d">A one-minute BTC chart with candles, moving averages, volume and RSI. Next to it a chat: is Up worth 62 cents? Enter at 62 cents or less. The forecast says 65.2%, break-even is 62.8%, the market says 61.0%. Made-up prices.</desc>
+<rect x="1.0" y="1.0" width="1278.0" height="678.0" fill="#ffffff" rx="16" stroke="#d1d9e0" stroke-width="1.5"/>
+<text x="40.0" y="62.0" font-size="40" fill="#1f2328" font-weight="700">Is this trade worth its price?</text>
+<text x="40.0" y="96.0" font-size="21" fill="#59636e">Trading skills for Claude, Codex and Gemini: read the market, plan the entry, keep the score.</text>
+<text x="40.0" y="146.0" font-size="21" fill="#1f2328" font-weight="700">BTC</text>
+<text x="92.0" y="146.0" font-size="19" fill="#59636e" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace">1m</text>
+<line x1="150.0" y1="140.0" x2="174.0" y2="140.0" stroke="#0969da" stroke-width="3"/>
+<text x="181.0" y="146.0" font-size="17" fill="#59636e">EMA 7</text>
+<line x1="262.0" y1="140.0" x2="286.0" y2="140.0" stroke="#8250df" stroke-width="3"/>
+<text x="293.0" y="146.0" font-size="17" fill="#59636e">EMA 21</text>
+<rect x="727.9" y="165.0" width="42.1" height="435.0" fill="#0969da" opacity="0.12"/>
+<text x="770.0" y="158.0" font-size="17" fill="#0969da" text-anchor="end">this session</text>
+<line x1="40.0" y1="368.5" x2="770.0" y2="368.5" stroke="#eaeef2" stroke-width="1.5"/>
+<text x="780.0" y="374.5" font-size="17" fill="#59636e" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace">50,350</text>
+<line x1="40.0" y1="217.4" x2="770.0" y2="217.4" stroke="#eaeef2" stroke-width="1.5"/>
+<text x="780.0" y="223.4" font-size="17" fill="#59636e" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace">50,450</text>
+<line x1="47.0" y1="403.7" x2="47.0" y2="434.9" stroke="#cf222e" stroke-width="2"/>
+<rect x="42.2" y="411.9" width="9.5" height="12.7" fill="#cf222e" rx="1"/>
+<line x1="61.1" y1="396.7" x2="61.1" y2="434.3" stroke="#1a7f37" stroke-width="2"/>
+<rect x="56.3" y="413.0" width="9.5" height="11.5" fill="#1a7f37" rx="1"/>
+<line x1="75.1" y1="389.2" x2="75.1" y2="440.9" stroke="#cf222e" stroke-width="2"/>
+<rect x="70.3" y="413.0" width="9.5" height="13.1" fill="#cf222e" rx="1"/>
+<line x1="89.1" y1="382.2" x2="89.1" y2="431.5" stroke="#1a7f37" stroke-width="2"/>
+<rect x="84.4" y="409.3" width="9.5" height="16.8" fill="#1a7f37" rx="1"/>
+<line x1="103.2" y1="390.8" x2="103.2" y2="418.0" stroke="#1a7f37" stroke-width="2"/>
+<rect x="98.4" y="407.9" width="9.5" height="2.0" fill="#1a7f37" rx="1"/>
+<line x1="117.2" y1="356.9" x2="117.2" y2="419.2" stroke="#1a7f37" stroke-width="2"/>
+<rect x="112.4" y="366.8" width="9.5" height="41.2" fill="#1a7f37" rx="1"/>
+<line x1="131.2" y1="358.0" x2="131.2" y2="387.7" stroke="#cf222e" stroke-width="2"/>
+<rect x="126.5" y="366.8" width="9.5" height="18.3" fill="#cf222e" rx="1"/>
+<line x1="145.3" y1="363.8" x2="145.3" y2="391.4" stroke="#1a7f37" stroke-width="2"/>
+<rect x="140.5" y="381.9" width="9.5" height="3.1" fill="#1a7f37" rx="1"/>
+<line x1="159.3" y1="332.9" x2="159.3" y2="385.5" stroke="#1a7f37" stroke-width="2"/>
+<rect x="154.6" y="364.9" width="9.5" height="17.0" fill="#1a7f37" rx="1"/>
+<line x1="173.4" y1="364.1" x2="173.4" y2="388.7" stroke="#cf222e" stroke-width="2"/>
+<rect x="168.6" y="364.9" width="9.5" height="22.0" fill="#cf222e" rx="1"/>
+<line x1="187.4" y1="364.9" x2="187.4" y2="388.7" stroke="#1a7f37" stroke-width="2"/>
+<rect x="182.6" y="373.2" width="9.5" height="13.7" fill="#1a7f37" rx="1"/>
+<line x1="201.4" y1="353.1" x2="201.4" y2="391.8" stroke="#1a7f37" stroke-width="2"/>
+<rect x="196.7" y="365.5" width="9.5" height="7.7" fill="#1a7f37" rx="1"/>
+<line x1="215.5" y1="339.4" x2="215.5" y2="380.4" stroke="#1a7f37" stroke-width="2"/>
+<rect x="210.7" y="358.3" width="9.5" height="7.2" fill="#1a7f37" rx="1"/>
+<line x1="229.5" y1="292.4" x2="229.5" y2="359.5" stroke="#1a7f37" stroke-width="2"/>
+<rect x="224.7" y="308.8" width="9.5" height="49.5" fill="#1a7f37" rx="1"/>
+<line x1="243.6" y1="287.8" x2="243.6" y2="365.0" stroke="#cf222e" stroke-width="2"/>
+<rect x="238.8" y="308.8" width="9.5" height="35.0" fill="#cf222e" rx="1"/>
+<line x1="257.6" y1="332.1" x2="257.6" y2="367.3" stroke="#cf222e" stroke-width="2"/>
+<rect x="252.8" y="343.8" width="9.5" height="14.1" fill="#cf222e" rx="1"/>
+<line x1="271.6" y1="350.0" x2="271.6" y2="365.4" stroke="#1a7f37" stroke-width="2"/>
+<rect x="266.9" y="355.4" width="9.5" height="2.5" fill="#1a7f37" rx="1"/>
+<line x1="285.7" y1="274.8" x2="285.7" y2="357.3" stroke="#1a7f37" stroke-width="2"/>
+<rect x="280.9" y="292.5" width="9.5" height="62.9" fill="#1a7f37" rx="1"/>
+<line x1="299.7" y1="255.4" x2="299.7" y2="309.8" stroke="#cf222e" stroke-width="2"/>
+<rect x="294.9" y="292.5" width="9.5" height="12.7" fill="#cf222e" rx="1"/>
+<line x1="313.8" y1="267.0" x2="313.8" y2="327.8" stroke="#1a7f37" stroke-width="2"/>
+<rect x="309.0" y="278.6" width="9.5" height="26.7" fill="#1a7f37" rx="1"/>
+<line x1="327.8" y1="265.8" x2="327.8" y2="298.6" stroke="#cf222e" stroke-width="2"/>
+<rect x="323.0" y="278.6" width="9.5" height="12.8" fill="#cf222e" rx="1"/>
+<line x1="341.8" y1="243.9" x2="341.8" y2="315.7" stroke="#1a7f37" stroke-width="2"/>
+<rect x="337.1" y="259.5" width="9.5" height="31.9" fill="#1a7f37" rx="1"/>
+<line x1="355.9" y1="243.1" x2="355.9" y2="267.5" stroke="#1a7f37" stroke-width="2"/>
+<rect x="351.1" y="245.7" width="9.5" height="13.8" fill="#1a7f37" rx="1"/>
+<line x1="369.9" y1="231.6" x2="369.9" y2="255.4" stroke="#1a7f37" stroke-width="2"/>
+<rect x="365.1" y="238.8" width="9.5" height="6.9" fill="#1a7f37" rx="1"/>
+<line x1="383.9" y1="202.1" x2="383.9" y2="256.4" stroke="#1a7f37" stroke-width="2"/>
+<rect x="379.2" y="213.2" width="9.5" height="25.6" fill="#1a7f37" rx="1"/>
+<line x1="398.0" y1="180.1" x2="398.0" y2="222.0" stroke="#cf222e" stroke-width="2"/>
+<rect x="393.2" y="213.2" width="9.5" height="7.2" fill="#cf222e" rx="1"/>
+<line x1="412.0" y1="204.1" x2="412.0" y2="230.4" stroke="#cf222e" stroke-width="2"/>
+<rect x="407.2" y="220.5" width="9.5" height="4.5" fill="#cf222e" rx="1"/>
+<line x1="426.1" y1="183.1" x2="426.1" y2="228.7" stroke="#1a7f37" stroke-width="2"/>
+<rect x="421.3" y="209.0" width="9.5" height="15.9" fill="#1a7f37" rx="1"/>
+<line x1="440.1" y1="196.7" x2="440.1" y2="269.0" stroke="#cf222e" stroke-width="2"/>
+<rect x="435.3" y="209.0" width="9.5" height="43.5" fill="#cf222e" rx="1"/>
+<line x1="454.1" y1="231.4" x2="454.1" y2="315.3" stroke="#cf222e" stroke-width="2"/>
+<rect x="449.4" y="252.5" width="9.5" height="33.9" fill="#cf222e" rx="1"/>
+<line x1="468.2" y1="269.6" x2="468.2" y2="302.1" stroke="#1a7f37" stroke-width="2"/>
+<rect x="463.4" y="273.6" width="9.5" height="12.8" fill="#1a7f37" rx="1"/>
+<line x1="482.2" y1="238.3" x2="482.2" y2="282.2" stroke="#cf222e" stroke-width="2"/>
+<rect x="477.4" y="273.6" width="9.5" height="2.4" fill="#cf222e" rx="1"/>
+<line x1="496.2" y1="261.7" x2="496.2" y2="320.7" stroke="#cf222e" stroke-width="2"/>
+<rect x="491.5" y="276.0" width="9.5" height="30.1" fill="#cf222e" rx="1"/>
+<line x1="510.3" y1="280.8" x2="510.3" y2="312.9" stroke="#1a7f37" stroke-width="2"/>
+<rect x="505.5" y="296.2" width="9.5" height="9.9" fill="#1a7f37" rx="1"/>
+<line x1="524.3" y1="248.7" x2="524.3" y2="298.1" stroke="#1a7f37" stroke-width="2"/>
+<rect x="519.6" y="257.0" width="9.5" height="39.2" fill="#1a7f37" rx="1"/>
+<line x1="538.4" y1="241.7" x2="538.4" y2="327.9" stroke="#cf222e" stroke-width="2"/>
+<rect x="533.6" y="257.0" width="9.5" height="48.0" fill="#cf222e" rx="1"/>
+<line x1="552.4" y1="270.7" x2="552.4" y2="306.8" stroke="#1a7f37" stroke-width="2"/>
+<rect x="547.6" y="282.5" width="9.5" height="22.6" fill="#1a7f37" rx="1"/>
+<line x1="566.4" y1="261.6" x2="566.4" y2="333.6" stroke="#cf222e" stroke-width="2"/>
+<rect x="561.7" y="282.5" width="9.5" height="34.9" fill="#cf222e" rx="1"/>
+<line x1="580.5" y1="251.6" x2="580.5" y2="326.5" stroke="#1a7f37" stroke-width="2"/>
+<rect x="575.7" y="255.0" width="9.5" height="62.4" fill="#1a7f37" rx="1"/>
+<line x1="594.5" y1="243.5" x2="594.5" y2="280.9" stroke="#cf222e" stroke-width="2"/>
+<rect x="589.7" y="255.0" width="9.5" height="21.3" fill="#cf222e" rx="1"/>
+<line x1="608.6" y1="253.9" x2="608.6" y2="287.6" stroke="#1a7f37" stroke-width="2"/>
+<rect x="603.8" y="265.6" width="9.5" height="10.7" fill="#1a7f37" rx="1"/>
+<line x1="622.6" y1="227.7" x2="622.6" y2="277.7" stroke="#1a7f37" stroke-width="2"/>
+<rect x="617.8" y="243.5" width="9.5" height="22.1" fill="#1a7f37" rx="1"/>
+<line x1="636.6" y1="226.9" x2="636.6" y2="245.0" stroke="#1a7f37" stroke-width="2"/>
+<rect x="631.9" y="234.8" width="9.5" height="8.7" fill="#1a7f37" rx="1"/>
+<line x1="650.7" y1="219.4" x2="650.7" y2="249.0" stroke="#1a7f37" stroke-width="2"/>
+<rect x="645.9" y="232.5" width="9.5" height="2.3" fill="#1a7f37" rx="1"/>
+<line x1="664.7" y1="211.2" x2="664.7" y2="238.7" stroke="#1a7f37" stroke-width="2"/>
+<rect x="659.9" y="226.2" width="9.5" height="6.4" fill="#1a7f37" rx="1"/>
+<line x1="678.8" y1="215.3" x2="678.8" y2="287.0" stroke="#cf222e" stroke-width="2"/>
+<rect x="674.0" y="226.2" width="9.5" height="33.6" fill="#cf222e" rx="1"/>
+<line x1="692.8" y1="231.6" x2="692.8" y2="283.9" stroke="#cf222e" stroke-width="2"/>
+<rect x="688.0" y="259.8" width="9.5" height="14.4" fill="#cf222e" rx="1"/>
+<line x1="706.8" y1="196.1" x2="706.8" y2="281.7" stroke="#1a7f37" stroke-width="2"/>
+<rect x="702.1" y="202.8" width="9.5" height="71.4" fill="#1a7f37" rx="1"/>
+<line x1="720.9" y1="202.4" x2="720.9" y2="281.0" stroke="#cf222e" stroke-width="2"/>
+<rect x="716.1" y="202.8" width="9.5" height="72.1" fill="#cf222e" rx="1"/>
+<line x1="734.9" y1="253.7" x2="734.9" y2="310.4" stroke="#cf222e" stroke-width="2"/>
+<rect x="730.1" y="274.8" width="9.5" height="24.2" fill="#cf222e" rx="1"/>
+<line x1="748.9" y1="270.0" x2="748.9" y2="310.9" stroke="#1a7f37" stroke-width="2"/>
+<rect x="744.2" y="286.9" width="9.5" height="12.1" fill="#1a7f37" rx="1"/>
+<line x1="763.0" y1="239.9" x2="763.0" y2="306.5" stroke="#1a7f37" stroke-width="2"/>
+<rect x="758.2" y="246.1" width="9.5" height="40.8" fill="#1a7f37" rx="1"/>
+<line x1="40.0" y1="274.8" x2="770.0" y2="274.8" stroke="#59636e" stroke-width="2" stroke-dasharray="7 6"/>
+<text x="46.0" y="265.8" font-size="17" fill="#59636e">target</text>
+<path d="M47.0 425.0L61.1 424.0L75.1 424.2L89.1 422.8L103.2 421.5L117.2 416.5L131.2 413.6L145.3 410.7L159.3 406.6L173.4 404.8L187.4 401.9L201.4 398.6L215.5 394.9L229.5 387.1L243.6 383.2L257.6 380.9L271.6 378.6L285.7 370.7L299.7 364.8L313.8 356.9L327.8 351.0L341.8 342.7L355.9 333.8L369.9 325.2L383.9 315.0L398.0 306.4L412.0 299.0L426.1 290.8L440.1 287.4L454.1 287.3L468.2 286.0L482.2 285.1L496.2 287.0L510.3 287.9L524.3 285.1L538.4 286.9L552.4 286.5L566.4 289.3L580.5 286.2L594.5 285.3L608.6 283.5L622.6 279.8L636.6 275.7L650.7 271.8L664.7 267.7L678.8 267.0L692.8 267.6L706.8 261.7L720.9 262.9L734.9 266.2L748.9 268.1L763.0 266.1" fill="none" stroke="#8250df" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M47.0 432.3L61.1 427.5L75.1 427.1L89.1 422.7L103.2 419.0L117.2 405.9L131.2 400.7L145.3 396.0L159.3 388.2L173.4 387.9L187.4 384.2L201.4 379.5L215.5 374.2L229.5 357.9L243.6 354.4L257.6 355.2L271.6 355.3L285.7 339.6L299.7 331.0L313.8 317.9L327.8 311.3L341.8 298.3L355.9 285.2L369.9 273.6L383.9 258.5L398.0 249.0L412.0 243.0L426.1 234.5L440.1 239.0L454.1 250.9L468.2 256.6L482.2 261.4L496.2 272.6L510.3 278.5L524.3 273.1L538.4 281.1L552.4 281.4L566.4 290.4L580.5 281.6L594.5 280.2L608.6 276.6L622.6 268.3L636.6 259.9L650.7 253.1L664.7 246.4L678.8 249.7L692.8 255.8L706.8 242.6L720.9 250.6L734.9 262.7L748.9 268.8L763.0 263.1" fill="none" stroke="#0969da" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="774.0" y="267.8" width="76.2" height="28.0" fill="#59636e" rx="4"/>
+<text x="781.0" y="287.8" font-size="17" fill="#ffffff" font-weight="700" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace">50,412</text>
+<rect x="774.0" y="225.1" width="76.2" height="28.0" fill="#1a7f37" rx="4"/>
+<text x="781.0" y="245.1" font-size="17" fill="#ffffff" font-weight="700" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace">50,431</text>
+<rect x="42.2" y="498.3" width="9.5" height="13.7" fill="#cf222e" opacity="0.55"/>
+<rect x="56.3" y="496.2" width="9.5" height="15.8" fill="#1a7f37" opacity="0.55"/>
+<rect x="70.3" y="499.4" width="9.5" height="12.6" fill="#cf222e" opacity="0.55"/>
+<rect x="84.4" y="498.0" width="9.5" height="14.0" fill="#1a7f37" opacity="0.55"/>
+<rect x="98.4" y="505.1" width="9.5" height="6.9" fill="#1a7f37" opacity="0.55"/>
+<rect x="112.4" y="487.2" width="9.5" height="24.8" fill="#1a7f37" opacity="0.55"/>
+<rect x="126.5" y="492.0" width="9.5" height="20.0" fill="#cf222e" opacity="0.55"/>
+<rect x="140.5" y="498.5" width="9.5" height="13.5" fill="#1a7f37" opacity="0.55"/>
+<rect x="154.6" y="493.9" width="9.5" height="18.1" fill="#1a7f37" opacity="0.55"/>
+<rect x="168.6" y="491.7" width="9.5" height="20.3" fill="#cf222e" opacity="0.55"/>
+<rect x="182.6" y="493.4" width="9.5" height="18.6" fill="#1a7f37" opacity="0.55"/>
+<rect x="196.7" y="495.5" width="9.5" height="16.5" fill="#1a7f37" opacity="0.55"/>
+<rect x="210.7" y="494.4" width="9.5" height="17.6" fill="#1a7f37" opacity="0.55"/>
+<rect x="224.7" y="479.5" width="9.5" height="32.5" fill="#1a7f37" opacity="0.55"/>
+<rect x="238.8" y="486.8" width="9.5" height="25.2" fill="#cf222e" opacity="0.55"/>
+<rect x="252.8" y="495.4" width="9.5" height="16.6" fill="#cf222e" opacity="0.55"/>
+<rect x="266.9" y="498.2" width="9.5" height="13.8" fill="#1a7f37" opacity="0.55"/>
+<rect x="280.9" y="469.5" width="9.5" height="42.5" fill="#1a7f37" opacity="0.55"/>
+<rect x="294.9" y="495.3" width="9.5" height="16.7" fill="#cf222e" opacity="0.55"/>
+<rect x="309.0" y="490.7" width="9.5" height="21.3" fill="#1a7f37" opacity="0.55"/>
+<rect x="323.0" y="495.2" width="9.5" height="16.8" fill="#cf222e" opacity="0.55"/>
+<rect x="337.1" y="491.0" width="9.5" height="21.0" fill="#1a7f37" opacity="0.55"/>
+<rect x="351.1" y="496.7" width="9.5" height="15.3" fill="#1a7f37" opacity="0.55"/>
+<rect x="365.1" y="496.2" width="9.5" height="15.8" fill="#1a7f37" opacity="0.55"/>
+<rect x="379.2" y="485.8" width="9.5" height="26.2" fill="#1a7f37" opacity="0.55"/>
+<rect x="393.2" y="501.9" width="9.5" height="10.1" fill="#cf222e" opacity="0.55"/>
+<rect x="407.2" y="498.1" width="9.5" height="13.9" fill="#cf222e" opacity="0.55"/>
+<rect x="421.3" y="493.7" width="9.5" height="18.3" fill="#1a7f37" opacity="0.55"/>
+<rect x="435.3" y="484.5" width="9.5" height="27.5" fill="#cf222e" opacity="0.55"/>
+<rect x="449.4" y="485.9" width="9.5" height="26.1" fill="#cf222e" opacity="0.55"/>
+<rect x="463.4" y="494.6" width="9.5" height="17.4" fill="#1a7f37" opacity="0.55"/>
+<rect x="477.4" y="500.2" width="9.5" height="11.8" fill="#cf222e" opacity="0.55"/>
+<rect x="491.5" y="486.1" width="9.5" height="25.9" fill="#cf222e" opacity="0.55"/>
+<rect x="505.5" y="497.7" width="9.5" height="14.3" fill="#1a7f37" opacity="0.55"/>
+<rect x="519.6" y="487.1" width="9.5" height="24.9" fill="#1a7f37" opacity="0.55"/>
+<rect x="533.6" y="476.1" width="9.5" height="35.9" fill="#cf222e" opacity="0.55"/>
+<rect x="547.6" y="494.0" width="9.5" height="18.0" fill="#1a7f37" opacity="0.55"/>
+<rect x="561.7" y="490.0" width="9.5" height="22.0" fill="#cf222e" opacity="0.55"/>
+<rect x="575.7" y="471.6" width="9.5" height="40.4" fill="#1a7f37" opacity="0.55"/>
+<rect x="589.7" y="489.7" width="9.5" height="22.3" fill="#cf222e" opacity="0.55"/>
+<rect x="603.8" y="498.8" width="9.5" height="13.2" fill="#1a7f37" opacity="0.55"/>
+<rect x="617.8" y="492.2" width="9.5" height="19.8" fill="#1a7f37" opacity="0.55"/>
+<rect x="631.9" y="500.2" width="9.5" height="11.8" fill="#1a7f37" opacity="0.55"/>
+<rect x="645.9" y="500.1" width="9.5" height="11.9" fill="#1a7f37" opacity="0.55"/>
+<rect x="659.9" y="496.3" width="9.5" height="15.7" fill="#1a7f37" opacity="0.55"/>
+<rect x="674.0" y="488.0" width="9.5" height="24.0" fill="#cf222e" opacity="0.55"/>
+<rect x="688.0" y="491.4" width="9.5" height="20.6" fill="#cf222e" opacity="0.55"/>
+<rect x="702.1" y="467.2" width="9.5" height="44.8" fill="#1a7f37" opacity="0.55"/>
+<rect x="716.1" y="466.0" width="9.5" height="46.0" fill="#cf222e" opacity="0.55"/>
+<rect x="730.1" y="493.9" width="9.5" height="18.1" fill="#cf222e" opacity="0.55"/>
+<rect x="744.2" y="500.3" width="9.5" height="11.7" fill="#1a7f37" opacity="0.55"/>
+<rect x="758.2" y="479.3" width="9.5" height="32.7" fill="#1a7f37" opacity="0.55"/>
+<text x="780.0" y="508.0" font-size="17" fill="#59636e">Volume</text>
+<line x1="40.0" y1="579.0" x2="770.0" y2="579.0" stroke="#d1d9e0" stroke-width="1.5" stroke-dasharray="4 5"/>
+<text x="780.0" y="585.0" font-size="17" fill="#59636e" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace">30</text>
+<line x1="40.0" y1="551.0" x2="770.0" y2="551.0" stroke="#d1d9e0" stroke-width="1.5" stroke-dasharray="4 5"/>
+<text x="780.0" y="557.0" font-size="17" fill="#59636e" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace">70</text>
+<path d="M47.0 565.5L61.1 564.1L75.1 565.8L89.1 563.6L103.2 563.4L117.2 558.5L131.2 561.2L145.3 560.9L159.3 558.8L173.4 562.3L187.4 560.6L201.4 559.6L215.5 558.7L229.5 553.4L243.6 559.1L257.6 561.2L271.6 560.9L285.7 554.5L299.7 556.5L313.8 554.2L327.8 556.2L341.8 553.4L355.9 552.3L369.9 551.8L383.9 549.8L398.0 551.2L412.0 552.0L426.1 550.6L440.1 558.3L454.1 563.1L468.2 561.6L482.2 561.9L496.2 566.0L510.3 564.7L524.3 560.0L538.4 566.1L552.4 563.5L566.4 567.4L580.5 561.0L594.5 563.3L608.6 562.3L622.6 560.2L636.6 559.4L650.7 559.2L664.7 558.6L678.8 563.1L692.8 564.9L706.8 557.8L720.9 565.5L734.9 567.6L748.9 566.4L763.0 562.6" fill="none" stroke="#8250df" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="808.0" y="571.0" font-size="17" fill="#59636e">RSI 53</text>
+<rect x="890.0" y="122.0" width="350.0" height="490.0" fill="#f6f8fa" rx="14" stroke="#d1d9e0" stroke-width="1.5"/>
+<rect x="938.0" y="142.0" width="282.0" height="74.0" fill="#ddf4ff" rx="12"/>
+<text x="954.0" y="172.0" font-size="18" fill="#1f2328">BTC, this 5-minute session.</text>
+<text x="954.0" y="199.0" font-size="18" fill="#1f2328">Is Up worth 62¢?</text>
+<text x="914.0" y="252.0" font-size="18" fill="#59636e" font-weight="700">Your agent</text>
+<rect x="914.0" y="268.0" width="302.0" height="62.0" fill="#1a7f37" rx="10"/>
+<text x="1065.0" y="309.0" font-size="24" fill="#ffffff" font-weight="700" text-anchor="middle">ENTER at 62¢ or less</text>
+<text x="914.0" y="372.0" font-size="19" fill="#59636e">Forecast</text>
+<text x="1216.0" y="372.0" font-size="21" fill="#1a7f37" font-weight="700" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" text-anchor="end">65.2%</text>
+<line x1="914.0" y1="385.0" x2="1216.0" y2="385.0" stroke="#d1d9e0" stroke-width="1"/>
+<text x="914.0" y="410.0" font-size="19" fill="#59636e">Break-even</text>
+<text x="1216.0" y="410.0" font-size="21" fill="#1f2328" font-weight="700" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" text-anchor="end">62.8%</text>
+<line x1="914.0" y1="423.0" x2="1216.0" y2="423.0" stroke="#d1d9e0" stroke-width="1"/>
+<text x="914.0" y="448.0" font-size="19" fill="#59636e">Market</text>
+<text x="1216.0" y="448.0" font-size="21" fill="#1f2328" font-weight="700" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" text-anchor="end">61.0%</text>
+<line x1="914.0" y1="461.0" x2="1216.0" y2="461.0" stroke="#d1d9e0" stroke-width="1"/>
+<text x="914.0" y="496.0" font-size="19" fill="#59636e">$10 buys</text>
+<text x="1216.0" y="496.0" font-size="19" fill="#1f2328" font-weight="700" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" text-anchor="end">15.9 shares</text>
+<text x="914.0" y="530.0" font-size="19" fill="#59636e">Most you can lose</text>
+<text x="1216.0" y="530.0" font-size="19" fill="#cf222e" font-weight="700" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" text-anchor="end">$10</text>
+<text x="914.0" y="576.0" font-size="17" fill="#59636e">Paper trade. The forecast is untested.</text>
+<text x="40.0" y="652.0" font-size="17" fill="#59636e">Drawing with made-up prices. The skills answer in the chat and cannot place an order.</text>
 </svg>
