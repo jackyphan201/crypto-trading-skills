@@ -8,6 +8,10 @@ Choose by intent. If unclear offer a lesson, one paper scenario or a research au
 
 | User need | Entry | Required outcome |
 |---|---|---|
+| What kind of market was it at cutoff? | market-regime | Closed-bar trend, range, shock and relative volatility |
+| What can this paper budget lose? | risk-manager | Remaining daily and portfolio capacity in cents |
+| Would the quoted depth survive the delay? | execution-analysis | Frozen side, two synchronized books, costs and rejection reasons |
+| Was the forecast wrong or did costs change? | trade-review | Matched forecast errors, fill coverage and net after fees |
 | Beginner, “Tôi mới, bắt đầu từ đâu?” | decision-lab demo | One example, loss, break-even and a comprehension check |
 | Analyst, “Is this quote worth it?” | trading-desk or individual skills below | Timestamped paper scenario or explicit blocker |
 | Researcher, “Does model A beat B?” | decision-lab audit on local CSV | Same-session sample, fees, latency, exclusions and limitations |

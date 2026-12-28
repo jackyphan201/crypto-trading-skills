@@ -7,7 +7,7 @@
 
 # Crypto Trading Skills: hướng dẫn tiếng Việt
 
-12 skill cho Codex, Gemini, Claude và các agent có thể đọc Markdown, dùng cho thị trường Up/Down và perp. Bạn hỏi một lệnh có đáng giá không, Claude trả lời kèm mức giá cao nhất nên mua, rồi ghi sổ để sau này biết nhận định đó đúng hay sai.
+16 skill cho Codex, Gemini, Claude và các agent có thể đọc Markdown, dùng cho thị trường Up/Down và perp. Bạn hỏi một lệnh có đáng giá không, Claude trả lời kèm mức giá cao nhất nên mua, rồi ghi sổ để sau này biết nhận định đó đúng hay sai.
 
 Chỉ mô phỏng. Từ thư mục dự án, yêu cầu agent đọc [AGENTS.md](../AGENTS.md) và chọn một trong ba cách dùng.
 
@@ -43,10 +43,14 @@ mkdir -p ~/.claude/skills && cp -R crypto-trading-skills/skills/* ~/.claude/skil
 
 Mở phiên Claude Code mới rồi gõ, ví dụ: "Chạy trading desk cho phiên BTC 5 phút này, lệnh mô phỏng, 10 đô".
 
-## Mười một skill
+## Mười sáu skill
 
 | Skill | Bạn có thể nói | Kết quả |
 |---|---|---|
+| `market-regime` | "Thị trường đang có xu hướng hay đi ngang?" | Trạng thái và độ biến động tại thời điểm chốt |
+| `risk-manager` | "Ngân sách mô phỏng còn chịu được bao nhiêu rủi ro?" | Giới hạn lỗ trong ngày và tổng rủi ro đang mở |
+| `execution-analysis` | "Sau độ trễ còn đủ thanh khoản không?" | Giá khớp mô phỏng, phí và nguyên nhân bị loại |
+| `trade-review` | "Sai dự báo hay giá khớp thay đổi?" | Điểm Brier, tỷ lệ khớp và lãi lỗ sau phí |
 | `trading-desk` | "Chạy từ đầu tới cuối" | Gọi các skill cần thiết theo đúng thứ tự, canh theo giờ của phiên |
 | `market-brief` | "Hôm nay BTC có tin gì?" | Tiêu đề từ sáu nguồn tin, xếp theo mức liên quan, có nguồn và giờ đăng |
 | `perp-market-data` | "Mua market 50 nghìn đô thì trượt giá bao nhiêu?" | Trượt giá, funding, open interest, sổ lệnh, nến |
@@ -122,7 +126,7 @@ python3 tests/live.py
 
 `python3 tools/build.py --zip --offline` tạo riêng gói học và so sánh CSV tại `dist/offline/decision-lab.zip`. Bản thương mại dừng với mã 1 và không xuất ZIP khi thiếu quyền. Không có lệnh đăng bán tự động.
 
-`python3 tools/build.py --zip` tạo ZIP cho từng skill và một gói đủ 12 skill trong `dist/personal`, để dùng riêng.
+`python3 tools/build.py --zip` tạo ZIP cho từng skill và một gói đủ 16 skill trong `dist/personal`, để dùng riêng.
 
 `python3 tools/build.py --zip --for-sale` chỉ giữ nguồn có `paid_product` là `yes`. Ngày 25/12/2026 chưa sàn nào đạt: Binance và Kalshi không cho phép, Hyperliquid và Polymarket chưa rõ. Vì vậy ba skill lấy dữ liệu sàn và gói đầy đủ chưa đóng gói để bán được. Cần xin phép bằng văn bản, ghi vào `sources.json` rồi chạy lại.
 

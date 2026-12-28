@@ -80,6 +80,10 @@
     "trade-watch": {"watch.py": {"core": ["base", "files", "money", "odds", "rules", "edge", "execution"]}},
     "trade-journal": {"journal.py": {"core": ["base", "files", "stats"]}},
     "strategy-check": {"validate.py": {"core": ["base"]}, "check.py": {"core": ["base", "files", "stats", "indicators", "rules"]}},
+    "market-regime": {"regime.py": {"core": ["base", "files", "offline"]}},
+    "execution-analysis": {"replay.py": {"core": ["base", "files", "offline", "money", "edge"]}},
+    "risk-manager": {"risk.py": {"core": ["base", "files", "offline"]}},
+    "trade-review": {"review.py": {"core": ["base", "files", "offline"]}},
     "decision-lab": {"edge.py": {"core": ["base", "files", "money", "edge", "calibration"]}, "lab.py": {"core": ["base"]}},
     "trading-desk": {}
   },

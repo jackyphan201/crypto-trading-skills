@@ -26,6 +26,10 @@ Lead with the finding or blocker. Give the observation and source, the assumptio
 | A perp idea with entry, stop and size | Perp |
 | "Watch my trade" | `trade-watch`, after `connect-exchange` if the position is unknown |
 | "What is going on today" | `market-brief` |
+| "What kind of market was it at cutoff?" | `market-regime` for closed-bar trend, range, shock and relative volatility |
+| "What can this paper budget lose?" | `risk-manager` for remaining daily and portfolio capacity in cents |
+| "Would the quoted depth survive the delay?" | `execution-analysis` for frozen side, two synchronized books, costs and rejection reasons |
+| "Was the forecast wrong or did costs change?" | `trade-review` for matched forecast errors, fill coverage and net after fees |
 | "Does my strategy work" | `strategy-check` for past data, `trade-journal` for their own trades |
 | To link an account | `connect-exchange` |
 

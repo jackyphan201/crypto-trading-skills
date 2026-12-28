@@ -7,14 +7,14 @@
 
 # Crypto Trading Skills
 
-Twelve trading skills for Claude, Codex and Gemini, made for crypto perps and up/down markets. Ask whether a trade is worth its price, get the highest price to pay and the size that fits your risk, and find out later whether the call was any good. Paper trades only.
+Sixteen trading skills for Claude, Codex and Gemini, made for crypto perps and up/down markets. Ask whether a trade is worth its price, get the highest price to pay and the size that fits your risk, and find out later whether the call was any good. Paper trades only.
 
 [![test](https://github.com/jackyphan201/crypto-trading-skills/actions/workflows/test.yml/badge.svg)](https://github.com/jackyphan201/crypto-trading-skills/actions/workflows/test.yml)
 [![MIT license](https://img.shields.io/badge/license-MIT-0969da)](LICENSE)
 
 Works with Binance, Hyperliquid, Polymarket and Kalshi. Plain Python, nothing to `pip install`, no key needed for market data. It can't place an order.
 
-[What you can ask](#what-you-can-ask) · [Install](#install) · [Start here](#start-here) · [One session](#one-session-start-to-finish) · [The twelve](#the-twelve) · [Does it make money?](#does-it-make-money) · [Tiếng Việt](docs/HUONG-DAN.md)
+[What you can ask](#what-you-can-ask) · [Install](#install) · [Start here](#start-here) · [One session](#one-session-start-to-finish) · [The sixteen](#the-sixteen) · [Does it make money?](#does-it-make-money) · [Tiếng Việt](docs/HUONG-DAN.md)
 
 ## What you can ask
 
@@ -110,10 +110,14 @@ Claude   Up 65.2%, the market says 61.0%. Untested.
 
 At 63 cents the answer would have been WAIT, with the price that would change it. Then you can say "tell me when to get in", and `trade-watch` speaks up when the price fits or the idea falls apart.
 
-## The twelve
+## The sixteen
 
 | Skill | Say something like | You get |
 |---|---|---|
+| [market-regime](skills/market-regime/SKILL.md) | "What kind of market was it at cutoff?" | Closed-bar trend, range, shock and relative volatility |
+| [risk-manager](skills/risk-manager/SKILL.md) | "What can this paper budget lose?" | Remaining daily and portfolio capacity in cents |
+| [execution-analysis](skills/execution-analysis/SKILL.md) | "Would the quoted depth survive the delay?" | Frozen side, two synchronized books, costs and rejection reasons |
+| [trade-review](skills/trade-review/SKILL.md) | "Was the forecast wrong or did costs change?" | Matched forecast errors, fill coverage and net after fees |
 | [decision-lab](skills/decision-lab/SKILL.md) | "Why did I lose despite being right?" | Synthetic lesson, CSV audit, delayed comparisons |
 | [trading-desk](skills/trading-desk/SKILL.md) | "Run the whole thing" | Selected skills, in the right order, on the clock of the session |
 | [market-brief](skills/market-brief/SKILL.md) | "What's moving BTC today?" | Headlines from six feeds, sorted by relevance, with source and age |
