@@ -1,4 +1,12 @@
-import json, sys
+import json, math, sys
+
+
+def finite(v):
+    if isinstance(v, dict):
+        return all(map(finite, v.values()))
+    if isinstance(v, list):
+        return all(map(finite, v))
+    return not isinstance(v, float) or math.isfinite(v)
 
 
 def load(name, *kinds):
@@ -14,7 +22,8 @@ def load(name, *kinds):
     except ValueError:
         raise Missing(f'{name} is not JSON') from None
     need(isinstance(data, dict), f'{name} is not an object')
-    need(not kinds or str(data.get('schema', '')).split('/')[0] in kinds, f'{name} should hold {" or ".join(kinds)}, not {data.get("schema")}')
+    need(not kinds or data.get('schema') in tuple(k + '/1' for k in kinds), f'{name} should hold {" or ".join(kinds)}, not {data.get("schema")}')
+    need(finite(data), 'non-finite input')
     return data
 
 

@@ -15,21 +15,37 @@ FEES = dict(min=fee_min, quadratic=fee_quadratic)
 
 def cost(asks, budget, fee):
     """Spend up to the budget through the visible asks, fee included. Average cost per share is the win rate needed."""
-    left, shares, raw, charged = budget, 0., 0., 0.
-    for p, q in asks:
-        if not 0 < p < 1:
-            continue
+    step = fee.get('size_step', .0001)
+    if not (0 < step <= 1e9 and 0 < budget < 1e12 and 0 <= fee['rate'] <= 1):
+        return None
+    def billed(x):
+        return math.ceil(x * 100 - 1e-10) / 100 if fee.get('rounding') else x
+
+    shares = raw = charged = 0.
+    full = False
+    for p, q in sorted(asks):
+        if not 0 < p < 1 or not 0 < q < 1e15:
+            return None
         each = FEES[fee['model']](p, fee['rate'])
-        n = min(q, left / (p + each))
-        shares, raw, charged, left = shares + n, raw + n * p, charged + n * each, left - n * (p + each)
-        if left <= 1e-9:
+        def fits(n):
+            return raw + n * step * p + billed(charged + n * step * each) <= budget + 1e-12
+        lo, hi = 0, math.floor(q / step + 1e-9)
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            if fits(mid):
+                lo = mid
+            else:
+                hi = mid - 1
+        full = not fits(lo + 1)
+        n = lo * step
+        shares, raw, charged = shares + n, raw + n * p, charged + n * each
+        if full:
             break
     if not shares:
         return None
-    if 'rounding' in fee:
-        charged = math.ceil(charged * 100 - 1e-9) / 100
+    charged = billed(charged)
     spent = raw + charged
-    return dict(shares=round(shares, 4), price=round(raw / shares, 6), fee=round(charged, 4), spent=round(spent, 4), breakeven=round(spent / shares, 6), covers_budget=left <= 1e-6)
+    return dict(shares=round(shares, 10), price=round(raw / shares, 6), fee=round(charged, 10), spent=min(budget, round(spent, 10)), breakeven=round(spent / shares, 8), covers_budget=full)
 
 
 def implied(asks_up, asks_down):

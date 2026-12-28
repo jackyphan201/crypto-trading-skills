@@ -113,8 +113,8 @@ Skills hand over JSON, through a file in `trading-desk/` or a pipe:
 
 Rules for the ones that judge:
 
-1. A forecast starts at the chance the market gives and moves by a fixed step. The agent picks the step and never types a percentage.
-2. `tested` stays `false` until a frozen version of the method has beaten the market on data it never saw. Advice built on an untested forecast is for paper trades.
+1. A forecast starts at the chance the market gives and moves by a fixed step. The agent may attenuate the hint or abstain. Require distinct observed numeric paths for evidence and challenge. Reject unresolved conflict.
+2. `tested` stays `false` until a frozen version of the method has beaten the market on data it never saw. All advice remains paper only even if an input claims validation.
 3. Signals are grouped into families, and a family has one vote.
 4. The journal takes nothing after the result could be known, and it never rewrites a line.
 5. A verdict on profit needs at least 10 days and enough trades for the size of the edge. Below that the answer is "Not enough data".
@@ -134,7 +134,7 @@ Each script must work alone, because a marketplace may run it from a temporary f
 
 ## 9. Selling a skill
 
-`python3 tools/build.py --zip --for-sale` packs a source only if `paid_product` is `yes` in `sources.json`. A skill without any source left is not packed, and neither is the full pack, because it needs all eleven. On 25 December 2026:
+`python3 tools/build.py --zip --for-sale` packs a source only if `paid_product` is `yes` in `sources.json`. If a required adapter has no cleared sources, write no commercial ZIPs. Use --zip --offline separately for synthetic lessons and local CSVs. On 25 December 2026:
 
 | Source | Paid product |
 |---|---|

@@ -1,8 +1,26 @@
 # Trading Desk: hướng dẫn tiếng Việt
 
-Mười một skill cho Claude, dùng cho thị trường Up/Down và perp. Bạn hỏi một lệnh có đáng giá không, Claude trả lời kèm mức giá cao nhất nên mua, rồi ghi sổ để sau này biết nhận định đó đúng hay sai.
+12 skill cho Codex, Gemini, Claude và các agent có thể đọc Markdown, dùng cho thị trường Up/Down và perp. Bạn hỏi một lệnh có đáng giá không, Claude trả lời kèm mức giá cao nhất nên mua, rồi ghi sổ để sau này biết nhận định đó đúng hay sai.
 
-Skill không đặt lệnh được. Bạn tự đặt lệnh trên sàn.
+Chỉ mô phỏng. Từ thư mục dự án, yêu cầu agent đọc [AGENTS.md](../AGENTS.md) và chọn một trong ba cách dùng.
+
+| Đối tượng | Ví dụ |
+|---|---|
+| Người mới | “Dạy tôi bằng một phiên mẫu, sau đó thử tăng phí thêm 1 cent.” |
+| Phân tích | “Kiểm tra dữ liệu, chi phí sau độ trễ và điều kiện hủy cho phiên tôi chọn.” |
+| Nghiên cứu | “So A và B trên cùng phiên, sau đó tăng độ trễ 3 giây và nhân đôi phí.” |
+
+Chạy ngay không cần tài khoản hoặc mạng
+
+```bash
+python3 skills/decision-lab/scripts/lab.py demo
+python3 skills/decision-lab/scripts/lab.py audit skills/decision-lab/assets/demo.csv
+python3 skills/decision-lab/scripts/lab.py audit skills/decision-lab/assets/demo.csv --session S1 --extra-delay 3 --fee-multiple 2
+```
+
+Ví dụ đầu có điểm hòa vốn 62,76% và bỏ qua vì chưa có xác suất kiểm chứng. Ví dụ thứ hai phát lại các lệnh giả định. A đoán đúng 2/3 nhưng lỗ 0,2356 USD vì phiên S2 đã trễ. Bỏ qua khác với lỗ. Chỉ S1 khớp cho cả hai model, chưa đủ để xếp hạng.
+
+Dùng đúng [CSV mẫu](../skills/decision-lab/assets/demo.csv), thời gian Unix giây, giá USD mỗi phần, phí USD cả lệnh. Cột p_up là xác suất Up trước khi biết kết quả. Để trống outcome nếu chưa quyết toán. Không dùng tệp chứa kết quả làm đầu vào dự báo. Xem [phương pháp](METHODS.md).
 
 ## Cài đặt
 
@@ -22,7 +40,7 @@ Mở phiên Claude Code mới rồi gõ, ví dụ: "Chạy trading desk cho phi�
 
 | Skill | Bạn có thể nói | Kết quả |
 |---|---|---|
-| `trading-desk` | "Chạy từ đầu tới cuối" | Gọi mười skill còn lại theo đúng thứ tự, canh theo giờ của phiên |
+| `trading-desk` | "Chạy từ đầu tới cuối" | Gọi các skill cần thiết theo đúng thứ tự, canh theo giờ của phiên |
 | `market-brief` | "Hôm nay BTC có tin gì?" | Tiêu đề từ sáu nguồn tin, xếp theo mức liên quan, có nguồn và giờ đăng |
 | `perp-market-data` | "Mua market 50 nghìn đô thì trượt giá bao nhiêu?" | Trượt giá, funding, open interest, sổ lệnh, nến |
 | `prediction-market-data` | "Phiên này đang có giá thế nào?" | Giá mốc, sổ lệnh hai phía, phí, tỉ lệ thắng để hòa vốn, kết quả phiên cũ |
@@ -93,9 +111,11 @@ python3 -m unittest discover tests
 python3 tests/live.py
 ```
 
-## Đóng gói và bán
+## Đóng gói
 
-`python3 tools/build.py --zip` tạo ZIP cho từng skill và một gói đủ mười một skill trong `dist/personal`, để dùng riêng.
+`python3 tools/build.py --zip --offline` tạo riêng gói học và so sánh CSV tại `dist/offline/decision-lab.zip`. Bản thương mại dừng với mã 1 và không xuất ZIP khi thiếu quyền. Không có lệnh đăng bán tự động.
+
+`python3 tools/build.py --zip` tạo ZIP cho từng skill và một gói đủ 12 skill trong `dist/personal`, để dùng riêng.
 
 `python3 tools/build.py --zip --for-sale` chỉ giữ nguồn có `paid_product` là `yes`. Ngày 25/12/2026 chưa sàn nào đạt: Binance và Kalshi không cho phép, Hyperliquid và Polymarket chưa rõ. Vì vậy ba skill lấy dữ liệu sàn và gói đầy đủ chưa đóng gói để bán được. Cần xin phép bằng văn bản, ghi vào `sources.json` rồi chạy lại.
 

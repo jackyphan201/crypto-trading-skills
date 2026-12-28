@@ -2,3 +2,9 @@ dist/
 __pycache__/
 *.pyc
 .DS_Store
+
+# Private runs and local experiment logs
+/trading-desk/
+*.jsonl
+.env
+.env.*

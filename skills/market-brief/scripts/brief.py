@@ -226,7 +226,7 @@ def parse(source, body, now, hours):
         except (Missing, ValueError):
             continue
         if title and url.scheme == 'https' and not url.username and (url.hostname or '').replace('www.', '') == host and now - hours * 3600 <= at <= now:
-            yield dict(source=source.split('.')[0], topic=SOURCES[source]['topic'], title=title, url=link, at=round(at), age_h=round((now - at) / 3600, 1))
+            yield dict(source=source.split('.')[0], topic=SOURCES[source]['topic'], title=title, url=link, at=round(at), observed_at=round(now, 3), age_h=round((now - at) / 3600, 1))
 
 
 def relevance(title, coin):

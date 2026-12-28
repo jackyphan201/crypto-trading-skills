@@ -24,6 +24,14 @@ def say(out, usable=True, limited=False):
     return 0 if usable else 3 if limited else 4
 
 
+def finite(v):
+    if isinstance(v, dict):
+        return all(map(finite, v.values()))
+    if isinstance(v, list):
+        return all(map(finite, v))
+    return not isinstance(v, float) or math.isfinite(v)
+
+
 def load(name, *kinds):
     """One JSON file written by another skill, or standard input for "-". The schema says what it is."""
     try:
@@ -37,7 +45,8 @@ def load(name, *kinds):
     except ValueError:
         raise Missing(f'{name} is not JSON') from None
     need(isinstance(data, dict), f'{name} is not an object')
-    need(not kinds or str(data.get('schema', '')).split('/')[0] in kinds, f'{name} should hold {" or ".join(kinds)}, not {data.get("schema")}')
+    need(not kinds or data.get('schema') in tuple(k + '/1' for k in kinds), f'{name} should hold {" or ".join(kinds)}, not {data.get("schema")}')
+    need(finite(data), 'non-finite input')
     return data
 
 
@@ -152,6 +161,10 @@ def add(j, f):
     need(hashlib.sha256(json.dumps(plain, sort_keys=True).encode()).hexdigest()[:12] == f['id'], 'the forecast file was changed after it was made')
     need(j.clock() < f['expiry'], 'too late, the result of this forecast may already be known')
     need(not j.forecast(f['id']), 'this forecast is already in the journal')
+    def key(item):
+        m = item['market']
+        return (m['kind'], m['venue'], m['coin'], m.get('frame'), m.get('start', item['made']), item['expiry'])
+    need(not any(key(r['data']) == key(f) for r in j.of('forecast')), 'forecast already locked for this session, including Skip')
     return j.write('forecast', f)
 
 
@@ -159,13 +172,17 @@ def trade(j, advice, price, size, real):
     f = j.forecast(advice.get('forecast'))
     need(f, 'add the forecast of this advice to the journal first')
     need(j.clock() < f['expiry'], 'too late, the result of this trade may already be known')
+    if not real:
+        need(advice.get('verdict') == 'ENTER' and 0 <= j.clock() - advice['made'] < advice.get('good_for_s', 0),
+             'a paper fill needs fresh ENTER advice')
+        need(not any(r['data']['forecast'] == f['id'] and r['data']['mode'] == 'paper' for r in j.of('trade')), 'paper fill already recorded')
     need(advice.get('ticket') or price and size, 'the advice holds no price, give --price and --size')
     kind, t, plan = f['market']['kind'], advice.get('ticket') or {}, advice.get('watch') or {}
     row = dict(forecast=f['id'], mode='real' if real else 'paper', side=advice['side'], verdict=advice['verdict'])
     if kind == 'prediction':
         row.update(size=size or t['shares'], cost=price or round(t['spent'] / t['shares'], 6))
         need(0 < row['cost'] < 1, 'the price of a share is between 0 and 1')
-        row['spent'] = round(row['size'] * row['cost'], 4)
+        row['spent'] = t['spent'] if price is None and size is None else round(row['size'] * row['cost'], 8)
     else:
         need(plan or price and size, 'the advice was SKIP, give --price and --size if you traded anyway')
         row.update(size=size or t['size'], cost=price or advice['entry'], stop=advice['stop'], target=advice['target'], costs_bp=advice['costs_bp'])
@@ -215,14 +232,15 @@ def settle(j, d):
             continue
         if known and m['kind'] == 'prediction' and (m['venue'], m['coin'], m['frame']) == (d['venue'], d['asset'], d['frame']):
             z = known.get((int(m['start']), int(m['expiry'])))
-            if z:
+            if z and z[4] in ('Up', 'Down') and (m.get('target') is None or z[2] == m['target']) and (
+                    z[4] == ('Up' if z[3] > z[2] else 'Down' if z[3] < z[2] else m.get('tie'))):
                 out = dict(outcome=z[4], final=z[3])
                 if r['type'] == 'trade':
                     won = x['side'] == z[4]
                     out.update(won=won, net=round(x['size'] * won - x['spent'], 4))
         elif d['schema'].startswith('perp') and m['kind'] == 'perp' and d['interval'] == '1m' and (m['venue'], m['coin']) == (d['venue'], d['symbol']):
-            rows = [v for v in d['rows'] if r['at'] <= v[0] < f['expiry']]
-            whole = rows and rows[0][0] - r['at'] < 60 and f['expiry'] - rows[-1][0] <= 60 and all(b[0] - a[0] == 60 for a, b in zip(rows, rows[1:]))
+            rows = [v for v in d['rows'] if r['at'] <= v[0] and v[0] + 60 <= f['expiry']]
+            whole = rows and rows[0][0] - r['at'] < 60 and f['expiry'] == rows[-1][0] + 60 and all(b[0] - a[0] == 60 for a, b in zip(rows, rows[1:]))
             if whole and r['type'] == 'forecast':
                 final = rows[-1][4]
                 out = dict(outcome='Long' if final > m['reference'] else 'Short' if final < m['reference'] else 'Flat', final=final)
@@ -260,7 +278,7 @@ def forecasts(j, results):
                 hit = z['outcome'] == first
                 rows.append((r['at'], z['outcome'] == f['direction'], (f['chance'][first] - hit) ** 2, (f['start']['chance'] - hit) ** 2))
     n, right = len(rows), sum(x[1] for x in rows)
-    out = dict(judged=n, **count)
+    out = dict(judged=n, opportunities=len(j.of('forecast')), **count)
     if n:
         out.update(right=right, rate=round(right / n, 4), rate_95=wilson(right, n), error=round(statistics.fmean(x[2] for x in rows), 4), error_of_start=round(statistics.fmean(x[3] for x in rows), 4),
                    error_gain_95=by_day([(x[0], x[3] - x[2]) for x in rows]))
@@ -341,7 +359,7 @@ def main(argv=None, clock=time.time):
         need(len(a.files) == 1 or a.command == 'close', 'one file at a time')
         n = close(j, a.line, a.price) if a.command == 'close' else add(j, load(a.files[0], 'forecast')) if a.command == 'add' else trade(j, load(a.files[0], 'advice'), a.price, a.size, a.real)
         return say(dict(schema='journal.line/1', line=n, type=j.rows[-1]['type'], locked_at=j.rows[-1]['at'], file=str(j.path)))
-    except Missing as e:
+    except (Missing, KeyError, TypeError, ValueError, IndexError, ArithmeticError) as e:
         return say(dict(schema='journal.refused/1', missing=[dict(field='journal', reason=str(e))]), False)
 
 

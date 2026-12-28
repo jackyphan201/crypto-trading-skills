@@ -246,7 +246,7 @@ class Prediction(unittest.TestCase):
         d, code, _ = run(prediction, ['snapshot', '--venue', 'kalshi', '--budget', '5.175'], ('/orderbook', '', book), ('/series/', '', dict(series=dict(fee_type='quadratic', fee_multiplier=1))), ('/markets?', '', dict(markets=[market])))
         self.assertEqual((code, d['missing']), (0, []))
         self.assertEqual((d['sides']['Up']['asks'][0], d['sides']['Up']['bids'][0], d['sides']['Down']['asks'][0]), ([.5, 100], [.4, 100], [.6, 100]))
-        self.assertEqual((d['sides']['Up']['buy']['shares'], d['sides']['Up']['buy']['fee']), (10, .18))   # 0.175 rounds up.
+        self.assertEqual((d['sides']['Up']['buy']['shares'], d['sides']['Up']['buy']['fee']), (9.99, .18))   # 10 shares would exceed the budget after rounding.
 
     def test_results_must_agree_with_prices(self):
         def topic(i, target, final, winner):
@@ -297,6 +297,8 @@ class Repository(unittest.TestCase):
             names = {a.name.split('.')[0] for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names} | {n.module.split('.')[0] for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
             called = {n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
             allowed = {'argparse', 'calendar', 'concurrent', 'datetime', 'email', 'hashlib', 'json', 'math', 'operator', 'random', 're', 'statistics', 'sys', 'time', 'urllib', 'xml'}
+            if skill == 'decision-lab':
+                allowed.add('csv')
             if skill == 'connect-exchange':     # The only script that has both a file and the network.
                 allowed |= {'hmac', 'os', 'pathlib', 'stat'}
             elif 'sources' in spec:             # Network, no files.
@@ -361,11 +363,11 @@ class Repository(unittest.TestCase):
                         to.parent.mkdir(parents=True, exist_ok=True)
                         to.write_bytes(f.read_bytes())
             try:
+                (root / 'LICENSE').write_bytes((ROOT / 'LICENSE').read_bytes())
                 build.ROOT = root
                 with contextlib.redirect_stdout(io.StringIO()):
                     self.assertEqual(build.main(['--zip', '--for-sale']), 1)
-                    blocked = {'connect-exchange', 'perp-market-data', 'prediction-market-data'}   # Every source of these is "no" or "unknown".
-                    self.assertEqual({f.stem for f in root.glob('dist/for-sale/*.zip')}, set(REG['skills']) - blocked)
+                    self.assertFalse(list(root.glob('dist/for-sale/*.zip')))
                     reg = build.registry()
                     for v in ('hyperliquid', 'polymarket'):
                         reg['licences'][v]['paid_product'] = 'yes'

@@ -54,14 +54,14 @@ class Desk(unittest.TestCase):
         self.assertIn(why, d['say'] if 'say' in d else d['missing'][0]['reason'])
 
     def forecast(self, push=2, snap=None, now=NOW, cancel='gap_bp < -4', extra=()):
-        s, _ = self.go(signals, [self.put('m.json', snap or snapshot(now=now)), self.put('p.json', perp_snapshot(now=now))], now)
-        f, code = self.go(forecast, [self.put('s.json', s), '--push', push, '--for', 'flow 0.3', *(['--against', 'late', '--cancel', cancel] if push else []), *extra], now)
+        s, _ = self.go(signals, [self.put('m.json', snap or snapshot(now=now)), self.put('p.json', perp_snapshot(now=now, flow=-.3 if push < 0 else .3, ret=-10 if push < 0 else 10))], now)
+        f, code = self.go(forecast, [self.put('s.json', s), '--push', push, '--for', 'pressure.flow_5m', *(['--against', 'pressure.basis_bp', '--cancel', cancel] if push else []), *extra], now)
         self.assertEqual(code, 0, f)
         return f
 
     def perp_forecast(self, push=2, now=NOW, horizon=60):
-        s, _ = self.go(signals, [self.put('p.json', perp_snapshot(now=now))], now)
-        f, code = self.go(forecast, [self.put('s.json', s), '--push', push, '--for', 'a', '--against', 'b', '--cancel', 'flow_5m < -0.5', '--horizon', horizon], now)
+        s, _ = self.go(signals, [self.put('p.json', perp_snapshot(now=now, flow=-.3 if push < 0 else .3, ret=-10 if push < 0 else 10))], now)
+        f, code = self.go(forecast, [self.put('s.json', s), '--push', push, '--for', 'pressure.flow_5m', '--against', 'pressure.imbalance_20', '--cancel', 'flow_5m < -0.5', '--horizon', horizon], now)
         self.assertEqual(code, 0, f)
         return f
 
@@ -152,7 +152,8 @@ class Advice(Desk):
 
     def test_enter(self):
         d, code = self.advise(snapshot())
-        self.assertEqual((code, d['verdict'], d['side'], d['ticket']['most_you_can_lose']), (0, 'ENTER', 'Up', 10))
+        self.assertEqual((code, d['verdict'], d['side']), (0, 'ENTER', 'Up'))
+        self.assertTrue(9.9999 <= d['ticket']['most_you_can_lose'] <= 10)
         s = d['sides']['Up']
         self.assertAlmostEqual(s['edge'], s['chance'] - (.6 + .02 * .4), 4)
         # One cent more than the highest price would eat into the margin.
@@ -201,7 +202,12 @@ class Advice(Desk):
 
 class Watching(Desk):
     def follow(self, plan, snaps, *args):
-        return self.go(watch, [*([self.put('a.json', plan)] if plan else []), *args], lines=iter([json.dumps(s) + '\n' for s in snaps]))
+        now = [NOW]
+        def replay():
+            for snap in snaps:
+                now[0] = snap['observed']
+                yield json.dumps(snap)
+        return self.go(watch, [*([self.put('a.json', plan)] if plan else []), *args], lines=replay(), clock=lambda: now[0])
 
     def advice(self, snap):
         return self.go(advise, [self.put('f.json', self.forecast()), self.put('n.json', snap)])[0]
@@ -301,8 +307,8 @@ class Journals(Desk):
         self.assertIn('too late', why(self.note('trade', self.put('a.json', a), now=NOW + 180))[1])
 
     def test_tampering_is_noticed(self):
-        for push in (1, 2):
-            self.note('add', self.put('f.json', self.forecast(push)))
+        self.note('add', self.put('f.json', self.forecast()))
+        self.note('add', self.put('p.json', self.perp_forecast()))
         whole = self.file.read_text()
         self.assertEqual(self.note('report')[1], 0)
         lines = whole.splitlines(True)
@@ -314,10 +320,11 @@ class Journals(Desk):
 
     def test_overlapping_forecasts_count_once(self):
         for push in (1, 2, 0):
-            self.note('add', self.put('f.json', self.forecast(push)))
+            _, code = self.note('add', self.put('f.json', self.forecast(push)))
+            self.assertEqual(code, 0 if push == 1 else 4)
         self.note('settle', self.results('Up'), now=NOW + 181)
         f = self.note('report', now=NOW + 181)[0]['forecasts']
-        self.assertEqual((f['judged'], f['overlapping'], f['skipped']), (1, 1, 1))
+        self.assertEqual((f['judged'], f['overlapping'], f['skipped']), (1, 0, 0))
 
     def test_perp_trades(self):
         flat = [100.] * 61
@@ -399,7 +406,9 @@ class Strategies(Desk):
     def test_the_sealed_part_stays_sealed(self):
         d = self.check(self.walk(600), '--long', 'rsi14 < 40')
         self.assertIn('not shown', d['sealed'])
-        d = self.check(self.walk(600), '--long', 'rsi14 < 40', '--unseal')
+        args = ['--long', 'rsi14 < 40', '--unseal', '--trials', self.home / 'trials.jsonl']
+        d = self.check(self.walk(600), *args)
+        self.assertIn('overlaps', self.check(self.walk(600), *args)['missing'][0]['reason'])
         self.assertIn('verdict', d['sealed'])
 
     def test_refusals(self):

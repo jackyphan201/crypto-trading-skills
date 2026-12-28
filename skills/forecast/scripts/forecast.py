@@ -24,6 +24,14 @@ def say(out, usable=True, limited=False):
     return 0 if usable else 3 if limited else 4
 
 
+def finite(v):
+    if isinstance(v, dict):
+        return all(map(finite, v.values()))
+    if isinstance(v, list):
+        return all(map(finite, v))
+    return not isinstance(v, float) or math.isfinite(v)
+
+
 def load(name, *kinds):
     """One JSON file written by another skill, or standard input for "-". The schema says what it is."""
     try:
@@ -37,7 +45,8 @@ def load(name, *kinds):
     except ValueError:
         raise Missing(f'{name} is not JSON') from None
     need(isinstance(data, dict), f'{name} is not an object')
-    need(not kinds or str(data.get('schema', '')).split('/')[0] in kinds, f'{name} should hold {" or ".join(kinds)}, not {data.get("schema")}')
+    need(not kinds or data.get('schema') in tuple(k + '/1' for k in kinds), f'{name} should hold {" or ".join(kinds)}, not {data.get("schema")}')
+    need(finite(data), 'non-finite input')
     return data
 
 
@@ -152,7 +161,7 @@ def forecast(d, push, reasons, against, cancel, horizon, now):
     m = d['market']
     need(m, 'the signals name no market')
     age = now - d['observed']
-    need(-5 <= age <= MAX_AGE[m['kind']], f'the signals are {age:.0f} s old, limit {MAX_AGE[m["kind"]]} s, read the market again')
+    need(0 <= age <= MAX_AGE[m['kind']], f'the signals are {age:.0f} s old, limit {MAX_AGE[m["kind"]]} s, read the market again')
     sides = SIDES[m['kind']]
     if m['kind'] == 'prediction':
         expiry, base, source = m['expiry'], (d['session'] or {}).get('market_up'), 'price of the market'
@@ -170,6 +179,16 @@ def forecast(d, push, reasons, against, cancel, horizon, now):
         need(cancel, 'give at least one --cancel, for example "gap_bp < -3"')
         for text in cancel:
             rules(text, WATCHED[m['kind']])
+        need(d.get('in_conflict') is False and d.get('push_hint') and push * d['push_hint'] > 0 and abs(push) <= abs(d['push_hint']),
+             'conflicting or unsupported push, use --push 0')
+        evidence = {}
+        for path in reasons + against:
+            value = lookup(d, path)
+            need(path.startswith(('session.', 'pressure.')) and type(value) in (int, float),
+                 'use observed numeric evidence paths such as pressure.flow_5m or choose --push 0')
+            evidence[path] = value
+        need(set(reasons).isdisjoint(against), 'cite distinct counterevidence')
+        out.update(evidence=evidence, observed=d['observed'], method='logit shift 0.18, uncalibrated paper scenario')
         p = shifted(base, push, STEP)
         out.update(direction=sides[0] if p > .5 else sides[1], leans=sides[push < 0], chance={sides[0]: round(p, 4), sides[1]: round(1 - p, 4)}, start=dict(chance=round(base, 4), source=source))
         vol = (d.get('pressure') or {}).get('vol_1m_bp')
@@ -186,16 +205,22 @@ def main(argv=None, clock=time.time):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('signals', help='file written by session-signals, or - for standard input')
     p.add_argument('--push', type=int, choices=range(-2, 3), required=True, help='-2 strongly down, 0 no view, 2 strongly up')
-    p.add_argument('--for', action='append', default=[], dest='reasons', help='a reason with its number, repeat for more')
-    p.add_argument('--against', action='append', default=[], help='what speaks against it, repeat for more')
+    p.add_argument('--for', action='append', default=[], dest='reasons', help='numeric signal path, or explanation for Skip')
+    p.add_argument('--against', action='append', default=[], help='distinct numeric counterevidence path')
     p.add_argument('--cancel', action='append', default=[], help='condition that ends the idea, for example "gap_bp < -3", repeat for more')
     p.add_argument('--horizon', type=float, help='perp only: minutes until the forecast is judged, 5 to 1440')
+    p.add_argument('--minute-close', action='store_true', help='perp only, round expiry up to the next minute boundary for candle settlement')
     a = p.parse_args(argv)
     if a.horizon is not None and not 5 <= a.horizon <= 1440:
         p.error('--horizon must be 5 to 1440 minutes')
     try:
-        return say(forecast(load(a.signals, 'signals'), a.push, [t.strip()[:300] for t in a.reasons if t.strip()], [t.strip()[:300] for t in a.against if t.strip()], a.cancel, a.horizon, clock()))
-    except Missing as e:
+        d = load(a.signals, 'signals')
+        now = clock()
+        if a.minute_close:
+            need(d['market']['kind'] == 'perp' and a.horizon, '--minute-close requires a perp horizon')
+            a.horizon = (math.ceil(now / 60 + a.horizon) * 60 - now) / 60
+        return say(forecast(d, a.push, [t.strip()[:300] for t in a.reasons if t.strip()], [t.strip()[:300] for t in a.against if t.strip()], a.cancel, a.horizon, now))
+    except (Missing, KeyError, TypeError, ValueError, IndexError, ArithmeticError) as e:
         return say(dict(schema='forecast/1', missing=[dict(field='forecast', reason=str(e))]), False)
 
 

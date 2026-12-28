@@ -124,7 +124,9 @@ def render(reg, skill, venues=None):
     folder, kind = ROOT / 'skills' / skill, kind_of(reg, skill)
     everyone = venues_of(reg, kind) if kind else []
     keep = everyone if venues is None else [v for v in everyone if v in venues]
-    files = {}
+    files = {'LICENSE': (ROOT / 'LICENSE').read_text()} if venues is not None else {}
+    if skill == 'decision-lab':
+        files['assets/demo.csv'] = (folder / 'assets/demo.csv').read_text()
     for script, spec in reg['skills'][skill].items():
         code = (folder / 'scripts' / script).read_text()
         files[f'scripts/{script}'] = without(CODE.sub(lambda m: m[1] + core(reg, spec, keep) + m[2], code), set(everyone) - set(keep))
@@ -155,7 +157,10 @@ def main(argv=None):
     p.add_argument('--check', action='store_true')
     p.add_argument('--zip', action='store_true')
     p.add_argument('--for-sale', action='store_true')
+    p.add_argument('--offline', action='store_true', help='build only the self-contained lesson and CSV audit')
     a = p.parse_args(argv)
+    if a.offline and (a.for_sale or not a.zip):
+        p.error('--offline requires --zip without --for-sale')
     reg, stale = registry(), []
     files = {f'skills/{skill}/{name}': text for skill in reg['skills'] for name, text in render(reg, skill).items()}
     for name, text in {**files, 'docs/ENDPOINTS.md': catalogue(reg)}.items():
@@ -169,6 +174,12 @@ def main(argv=None):
         return bool(stale)
     print('wrote ' + ', '.join(stale) if stale else 'nothing to write')
     if not a.zip:
+        return 0
+    if a.offline:
+        target = ROOT / 'dist/offline/decision-lab.zip'
+        target.parent.mkdir(parents=True, exist_ok=True)
+        write_zip(target, {'decision-lab': packed(render(reg, 'decision-lab', []))})
+        print(target.relative_to(ROOT))
         return 0
     out = ROOT / 'dist' / ('for-sale' if a.for_sale else 'personal')
     out.mkdir(parents=True, exist_ok=True)
@@ -187,13 +198,14 @@ def main(argv=None):
         if left:
             print(f'{skill}: left out {", ".join(left)}')
         ship[skill] = packed(render(reg, skill, allowed))
-    for name, skills in [*((k, {k: v}) for k, v in ship.items()), *([(PACK, ship)] if not refused else [])]:
+    if refused:
+        print('No commercial archives written. Use --zip --offline for the standalone lab.')
+        return 1
+    for name, skills in [*((k, {k: v}) for k, v in ship.items()), (PACK, ship)]:
         target = out / f'{name}.zip'
         write_zip(target, skills)
         print(f'{target.relative_to(ROOT)}  {target.stat().st_size} bytes')
-    if refused:
-        print(f'{PACK}: not packed, some of its skills are missing')
-    return refused
+    return 0
 
 
 if __name__ == '__main__':

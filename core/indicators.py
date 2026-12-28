@@ -4,7 +4,7 @@ import math
 def ema(x, a):
     out = [x[0]]
     for v in x[1:]:
-        out.append(a * v + (1 - a) * out[-1])
+        out.append(out[-1] + a * (v - out[-1]))
     return out
 
 
@@ -15,7 +15,7 @@ def rolling(x, n, f):
 def rsi(c, n):
     d = [0.] + [b - a for a, b in zip(c, c[1:])]
     up, down = ema([max(v, 0) for v in d], 1 / n), ema([max(-v, 0) for v in d], 1 / n)
-    return [100 * u / max(u + w, 1e-12) for u, w in zip(up, down)]
+    return [100 * u / (u + w) if u + w > 1e-12 else None for u, w in zip(up, down)]
 
 
 def indicators(rows):
@@ -35,9 +35,14 @@ def indicators(rows):
     r14, low, high = rsi(c, 14), rolling(l, 20, min), rolling(h, 20, max)
     rlo, rhi, busy = rolling(r14, 14, min), rolling(r14, 14, max), rolling(v, 60, lambda w: sum(w) / 60)
     ready = lambda n, x: [a if i >= 3 * n else None for i, a in enumerate(x)]   # A long average needs time to forget its start.
+    prior = [None] + high[:-1]
+    squares = [math.log(x / prev) ** 2 for x, prev in zip(c, before)]
+    ewma = ema(squares, .06)
     return dict(
+        prior_high20=prior, breakout20=[None if a is None else int(x > a) for x, a in zip(c, prior)],
+        ewma_bp=ready(20, [1e4 * math.sqrt(v) for v in ewma]),
         close=c, rsi7=ready(7, rsi(c, 7)), rsi14=ready(14, r14),
-        stoch_rsi=[None if a is None else (x - a) / max(b - a, 1e-9) for x, a, b in zip(r14, rlo, rhi)],
+        stoch_rsi=[None if a is None or b <= a else (x - a) / (b - a) for x, a, b in zip(r14, rlo, rhi)],
         macd=ready(26, [(a - b) / t for a, b, t in zip(macd, ema(macd, .2), atr)]),
         bollinger=[None if m is None else (x - m) / s for x, m, s in zip(c, mean, sd)],
         ema7_21=ready(21, [(a - b) / t for a, b, t in zip(e[7], e[21], atr)]),
@@ -48,4 +53,4 @@ def indicators(rows):
         roc10=[None if i < 10 else (c[i] - c[i - 10]) / atr[i] for i in range(len(c))],
         atr_bp=ready(14, [1e4 * a / x for a, x in zip(atr, c)]),
         volume_ratio=[None if b is None else x / max(b, 1e-9) for x, b in zip(v, busy)],
-        channel20=[None if a is None else (x - a) / max(b - a, 1e-9) for x, a, b in zip(c, low, high)])
+        channel20=[None if a is None or b <= a else (x - a) / (b - a) for x, a, b in zip(c, low, high)])

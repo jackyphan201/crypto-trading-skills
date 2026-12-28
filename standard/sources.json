@@ -76,10 +76,11 @@
     "prediction-market-data": {"prediction.py": {"core": ["base", "net", "money"], "sources": "prediction"}},
     "session-signals": {"signals.py": {"core": ["base", "files", "stats", "indicators"]}},
     "forecast": {"forecast.py": {"core": ["base", "files", "stats", "rules"]}},
-    "trade-advisor": {"advise.py": {"core": ["base", "files", "money", "stats", "rules"]}},
-    "trade-watch": {"watch.py": {"core": ["base", "files", "money", "stats", "rules"]}},
+    "trade-advisor": {"advise.py": {"core": ["base", "files", "money", "stats", "rules", "execution"]}},
+    "trade-watch": {"watch.py": {"core": ["base", "files", "money", "stats", "rules", "execution"]}},
     "trade-journal": {"journal.py": {"core": ["base", "files", "stats"]}},
     "strategy-check": {"check.py": {"core": ["base", "files", "stats", "indicators", "rules"]}},
+    "decision-lab": {"lab.py": {"core": ["base"]}},
     "trading-desk": {}
   },
   "needs": {

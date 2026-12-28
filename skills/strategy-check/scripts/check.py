@@ -24,6 +24,14 @@ def say(out, usable=True, limited=False):
     return 0 if usable else 3 if limited else 4
 
 
+def finite(v):
+    if isinstance(v, dict):
+        return all(map(finite, v.values()))
+    if isinstance(v, list):
+        return all(map(finite, v))
+    return not isinstance(v, float) or math.isfinite(v)
+
+
 def load(name, *kinds):
     """One JSON file written by another skill, or standard input for "-". The schema says what it is."""
     try:
@@ -37,7 +45,8 @@ def load(name, *kinds):
     except ValueError:
         raise Missing(f'{name} is not JSON') from None
     need(isinstance(data, dict), f'{name} is not an object')
-    need(not kinds or str(data.get('schema', '')).split('/')[0] in kinds, f'{name} should hold {" or ".join(kinds)}, not {data.get("schema")}')
+    need(not kinds or data.get('schema') in tuple(k + '/1' for k in kinds), f'{name} should hold {" or ".join(kinds)}, not {data.get("schema")}')
+    need(finite(data), 'non-finite input')
     return data
 
 
@@ -110,7 +119,7 @@ def drawdown(values):
 def ema(x, a):
     out = [x[0]]
     for v in x[1:]:
-        out.append(a * v + (1 - a) * out[-1])
+        out.append(out[-1] + a * (v - out[-1]))
     return out
 
 
@@ -121,7 +130,7 @@ def rolling(x, n, f):
 def rsi(c, n):
     d = [0.] + [b - a for a, b in zip(c, c[1:])]
     up, down = ema([max(v, 0) for v in d], 1 / n), ema([max(-v, 0) for v in d], 1 / n)
-    return [100 * u / max(u + w, 1e-12) for u, w in zip(up, down)]
+    return [100 * u / (u + w) if u + w > 1e-12 else None for u, w in zip(up, down)]
 
 
 def indicators(rows):
@@ -141,9 +150,14 @@ def indicators(rows):
     r14, low, high = rsi(c, 14), rolling(l, 20, min), rolling(h, 20, max)
     rlo, rhi, busy = rolling(r14, 14, min), rolling(r14, 14, max), rolling(v, 60, lambda w: sum(w) / 60)
     ready = lambda n, x: [a if i >= 3 * n else None for i, a in enumerate(x)]   # A long average needs time to forget its start.
+    prior = [None] + high[:-1]
+    squares = [math.log(x / prev) ** 2 for x, prev in zip(c, before)]
+    ewma = ema(squares, .06)
     return dict(
+        prior_high20=prior, breakout20=[None if a is None else int(x > a) for x, a in zip(c, prior)],
+        ewma_bp=ready(20, [1e4 * math.sqrt(v) for v in ewma]),
         close=c, rsi7=ready(7, rsi(c, 7)), rsi14=ready(14, r14),
-        stoch_rsi=[None if a is None else (x - a) / max(b - a, 1e-9) for x, a, b in zip(r14, rlo, rhi)],
+        stoch_rsi=[None if a is None or b <= a else (x - a) / (b - a) for x, a, b in zip(r14, rlo, rhi)],
         macd=ready(26, [(a - b) / t for a, b, t in zip(macd, ema(macd, .2), atr)]),
         bollinger=[None if m is None else (x - m) / s for x, m, s in zip(c, mean, sd)],
         ema7_21=ready(21, [(a - b) / t for a, b, t in zip(e[7], e[21], atr)]),
@@ -154,7 +168,7 @@ def indicators(rows):
         roc10=[None if i < 10 else (c[i] - c[i - 10]) / atr[i] for i in range(len(c))],
         atr_bp=ready(14, [1e4 * a / x for a, x in zip(atr, c)]),
         volume_ratio=[None if b is None else x / max(b, 1e-9) for x, b in zip(v, busy)],
-        channel20=[None if a is None else (x - a) / max(b - a, 1e-9) for x, a, b in zip(c, low, high)])
+        channel20=[None if a is None or b <= a else (x - a) / (b - a) for x, a, b in zip(c, low, high)])
 
 
 RULE = re.compile(r'\s*([a-z0-9_]+)\s*(<=|>=|<|>)\s*(-?\d+(?:\.\d+)?)\s*')
@@ -192,7 +206,10 @@ def reading(d):
     return dict(price=price.get('mid'), mark=price.get('mark'), flow_5m=m.get('flow_5m'), ret_5m_bp=m.get('ret_5m_bp'), vol_15m_bp=m.get('vol_15m_bp'), imbalance_20=book.get('imbalance_20'), funding_day_pct=(d.get('funding') or {}).get('per_day_pct'))
 # <<< shared core
 
-NAMES = ('close', 'rsi7', 'rsi14', 'stoch_rsi', 'macd', 'bollinger', 'ema7_21', 'ema50', 'ema200', 'adx', 'di', 'roc10', 'atr_bp', 'volume_ratio', 'channel20')
+import hashlib
+from pathlib import Path
+
+NAMES = ('close', 'rsi7', 'rsi14', 'stoch_rsi', 'macd', 'bollinger', 'ema7_21', 'ema50', 'ema200', 'adx', 'di', 'roc10', 'atr_bp', 'volume_ratio', 'channel20', 'prior_high20', 'breakout20', 'ewma_bp')
 STEP = {'1m': 60, '5m': 300, '15m': 900, '30m': 1800, '1h': 3600, '4h': 14400, '1d': 86400}
 FEW = 30
 
@@ -205,7 +222,9 @@ def merge(files):
         key = tuple(d[k] for k in ('venue', 'symbol', 'interval'))
         need(head in (None, key), 'the files hold different markets or intervals')
         head = key
-        rows.update({r[0]: r for r in d['rows']})
+        for r in d['rows']:
+            need(r[0] not in rows or rows[r[0]] == r, 'conflicting candles at the same timestamp')
+            rows[r[0]] = r
     out = [rows[t] for t in sorted(rows)]
     step = STEP[head[2]]
     holes = sum(round((b[0] - a[0]) / step) - 1 for a, b in zip(out, out[1:]))
@@ -217,7 +236,7 @@ def merge(files):
 def result(rows, i, way, c):
     """Net result of entering at the open of candle i, in basis points or per share. None if the data ends first."""
     last = i + c['hold'] - 1
-    if last >= len(rows) or rows[last][0] - rows[i][0] != (c['hold'] - 1) * c['step']:
+    if last >= len(rows) or (i and rows[i][0] - rows[i-1][0] != c['step']) or rows[last][0] - rows[i][0] != (c['hold'] - 1) * c['step']:
         return None
     start = rows[i][1]
     if c['price']:   # An up/down session as long as the hold. A tie loses.
@@ -262,19 +281,58 @@ def judge(rows, found, c, first, last, tries=1000):
     for v in nets:
         run_ = run_ + 1 if v <= 0 else 0
         worst = max(worst, run_)
-    pool = {w: [v for i in range(first + 1, last - c['hold']) for v in [result(rows, i, w, c)] if v is not None] for w in {x[1] for x in found}}
-    rng, better, total = random.Random(17), 0, 0.
+    # Randomize times independently of the observed entry locations.
+    # Compress away hold-1 bars per prior trade before sampling without replacement.
+    days, starts = {}, {}
+    for t, side, _ in found:
+        days.setdefault(t // 86400, []).append(side)
+    hold = c['hold']
+    for i in range(first + 1, last - hold + 1):
+        day = rows[i][0] // 86400
+        if day in days:
+            pair = {w: result(rows, i, w, c) for w in set(days[day])}
+            if None not in pair.values():
+                starts.setdefault(day, []).append((i, pair))
+    blocks = []
+    for day, sides in days.items():
+        opts = starts.get(day, [])
+        width = len(opts) - (hold - 1) * (len(sides) - 1)
+        if width < len(sides):
+            return dict(trades=n, verdict='Insufficient comparison windows.')
+        blocks.append((opts, sides, width))
+    rng, better, total, accepted = random.Random(17), 0, 0., 0
     for _ in range(tries):
-        guess = statistics.fmean(rng.choice(pool[x[1]]) for x in found)
-        total += guess
-        better += guess >= mean
+        draws, next_slot = [], first + 1
+        for opts, sides, width in blocks:
+            rng.shuffle(sides)
+            start = max(0, next_slot - opts[0][0])
+            if width - start < len(sides):
+                break
+            times = sorted(rng.sample(range(start, width), len(sides)))
+            for k, offset in enumerate(times):
+                i, pair = opts[offset + k * (hold - 1)]
+                if i < next_slot:
+                    break
+                draws.append(pair[sides[k]])
+                next_slot = i + hold
+            else:
+                continue
+            break
+        if len(draws) == n:
+            guess = statistics.fmean(draws)
+            total += guess
+            accepted += 1
+            better += guess >= mean
+    if not accepted:
+        return dict(trades=n, verdict='Insufficient non-overlapping comparison windows.')
+    tries = accepted
     ci, by_chance = by_day([(x[0], x[2]) for x in found]), (better + 1) / (tries + 1)
     lost = -sum(v for v in nets if v < 0)
     say_ = ('Too few trades to say anything.' if n < FEW else 'Loses after costs.' if mean <= 0 else 'Makes money here, but entering at random does as well.' if by_chance > .05 else
             'Better than random here. Only new data can confirm it.')
     return dict(trades=n, long=sum(x[1] > 0 for x in found), short=sum(x[1] < 0 for x in found), wins=wins, win_rate=round(wins / n, 4), win_rate_95=wilson(wins, n), unit=unit, mean=round(mean, 4), mean_95=ci,
                 total=round(sum(nets), 2), profit_factor=round(sum(v for v in nets if v > 0) / lost, 3) if lost else None, worst_drop=round(drawdown(nets), 2), longest_losing_run=worst,
-                random_mean=round(total / tries, 4), chance_random_does_as_well=round(by_chance, 4), verdict=say_)
+                random_draws=accepted, random_mean=round(total / tries, 4), chance_random_does_as_well=round(by_chance, 4), verdict=say_)
 
 
 def main(argv=None):
@@ -290,6 +348,7 @@ def main(argv=None):
     p.add_argument('--fee-rate', type=float, default=.02, help='with --share-price: fee rate on the smaller of price and 1 - price')
     p.add_argument('--sealed', type=float, default=.3, help='part of the data kept for the end')
     p.add_argument('--unseal', action='store_true', help='show the sealed part. Do it once, after the rules are final')
+    p.add_argument('--trials', help='append trials to this local JSONL file, required for --unseal')
     a = p.parse_args(argv)
     if not (a.long or a.short) or not 1 <= a.hold <= 500 or not 0 <= a.cost_bp <= 500 or min(a.stop, a.target) < 0 or not 0 <= a.share_price < 1 or not .1 <= a.sealed <= .6 or not 0 <= a.fee_rate <= .5:
         p.error('give --long or --short, --hold 1 to 500, --cost-bp 0 to 500, --share-price below 1, --sealed 0.1 to 0.6')
@@ -299,12 +358,27 @@ def main(argv=None):
         values = indicators(rows)
         c = dict(hold=a.hold, step=STEP[interval], stop=a.stop, target=a.target, cost_bp=a.cost_bp, price=a.share_price, fee_rate=a.fee_rate, atr=values['atr_bp'])
         cut = int(len(rows) * (1 - a.sealed))
-        out = dict(schema='strategy.check/1', venue=venue, symbol=symbol, interval=interval, candles=len(rows), missing_candles=holes, first=rows[0][0], sealed_from=rows[cut][0], last=rows[-1][0],
+        out = dict(schema='strategy.check/1', baseline='non-overlapping entries matched by UTC day and side counts', proxy=bool(a.share_price), venue=venue, symbol=symbol, interval=interval, candles=len(rows), missing_candles=holes, first=rows[0][0], sealed_from=rows[cut][0], last=rows[-1][0],
                    rules=dict(long=a.long or None, short=a.short or None, hold=a.hold, stop=a.stop or None, target=a.target or None, cost_bp=None if a.share_price else a.cost_bp, share_price=a.share_price or None),
                    study=judge(rows, run(rows, values, ways, c, 0, cut), c, 0, cut))
-        out['sealed'] = judge(rows, run(rows, values, ways, c, cut, len(rows)), c, cut, len(rows)) if a.unseal else 'not shown. Finish the rules first, then add --unseal once.'
+        need(not a.unseal or a.trials, '--unseal requires --trials PATH')
+        if a.trials:
+            path = Path(a.trials)
+            key = [venue, symbol, interval, rows[cut][0], rows[-1][0]]
+            record = dict(period=key, data=hashlib.sha256(json.dumps(rows).encode()).hexdigest(),
+                          rules=out['rules'], fee_rate=a.fee_rate, opened=a.unseal)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open('a+', encoding='utf-8') as log:
+                log.seek(0)
+                prior = [json.loads(line) for line in log]
+                need(not any(t['opened'] and t['period'][:3] == key[:3] and
+                             t['period'][3] <= key[4] and rows[0][0] <= t['period'][4] for t in prior),
+                     'input overlaps an opened holdout, reserve a new period')
+                log.write(json.dumps(record) + '\n')
+                out['trial'] = len(prior) + 1
+        out['sealed'] = judge(rows, run(rows, values, ways, c, cut, len(rows)), c, cut, len(rows)) if a.unseal else 'not shown. Keep one --trials PATH and open once with --unseal.'
         return say(dict(out, missing=[]))
-    except Missing as e:
+    except (Missing, OSError, KeyError, TypeError, ValueError, IndexError, ArithmeticError) as e:
         return say(dict(schema='strategy.check/1', missing=[dict(field='check', reason=str(e))]), False)
 
 

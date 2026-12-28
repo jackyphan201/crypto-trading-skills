@@ -1,0 +1,7 @@
+session_id,model_id,decision_at,response_at,quote_at,valid_until,expiry,side,ask,size,fee,outcome,p_up
+S1,A,100,102,100,110,160,Up,0.62,1,0.0076,Up,0.61
+S1,B,100,106,100,110,160,Down,0.4,1,0.008,Up,0.49
+S2,A,200,208,200,205,260,Down,0.5,1,0.01,Down,0.43
+S2,B,200,202,200,205,260,Up,0.52,1,0.0096,Down,0.6
+S3,A,300,302,300,310,360,Up,0.6,1,0.008,Down,0.6
+S3,B,300,,,,360,Skip,,,,Down,

@@ -7,14 +7,33 @@
 
 # Trading Desk
 
-Eleven agent skills for crypto up/down markets and perps. Ask Claude whether a trade is worth its price, get the highest price you should pay, and find out later whether the call was any good.
+Twelve agent skills for paper analysis of binary markets and perpetual futures. Learn on synthetic data, inspect a quote or compare forecasting models.
+
+| Start here | First task | Output |
+|---|---|---|
+| Beginner | “Teach me with one synthetic share.” | Cost, win/loss and break-even |
+| Analyst | “Check this paper scenario using my budget and deadline.” | Evidence, invalidation and an expiring simulation |
+| Researcher | “Compare both models with three extra seconds of delay.” | Matched opportunities, coverage and net after fees |
+
+[Agent instructions](AGENTS.md) · [Methods and limits](docs/METHODS.md) · [Offline lab](skills/decision-lab/SKILL.md)
+
+Run from this checkout without keys or installation.
+
+```bash
+python3 skills/decision-lab/scripts/lab.py demo
+python3 skills/decision-lab/scripts/lab.py audit skills/decision-lab/assets/demo.csv --extra-delay 3 --fee-multiple 2
+```
+
+The first command returns SKIP at 62.76% break-even. The second replays hypothetical purchases. Only S1 is common. Neither is evidence of profit. For a portable lab run `python3 tools/build.py --zip --offline`. Extract dist/offline/decision-lab.zip and run from the decision-lab folder.
+
+For Codex use AGENTS.md. Gemini and Claude entry files point to the same instructions. If the host does not load those files automatically, explicitly provide AGENTS.md and the relevant SKILL.md. No background jobs are assumed.
 
 [![test](https://github.com/jackyphan201/market-api-skills/actions/workflows/test.yml/badge.svg)](https://github.com/jackyphan201/market-api-skills/actions/workflows/test.yml)
 [![MIT license](https://img.shields.io/badge/license-MIT-0f766e)](LICENSE)
 
 Works with Binance, Hyperliquid, Polymarket and Kalshi. Plain Python, nothing to `pip install`, no key needed for market data. It can't place an order.
 
-[Install](#install) · [One session](#one-session-start-to-finish) · [The eleven](#the-eleven) · [Does it make money?](#does-it-make-money) · [Tiếng Việt](docs/HUONG-DAN.md)
+[Install](#install) · [One session](#one-session-start-to-finish) · [The twelve](#the-twelve) · [Does it make money?](#does-it-make-money) · [Tiếng Việt](docs/HUONG-DAN.md)
 
 ## Install
 
@@ -44,19 +63,20 @@ Claude   Up 65.2%, the market says 61.0%. Untested.
          Against  the price crossed the target only 51 s ago
          Cancel   if it falls 4 bp below the target
 
-         ENTER at 62 cents or less. $10 buys 15.9 shares.
+         ENTER at 62 cents or less. $10 buys 15.9337 shares.
          With the fee you need 62.8% to break even. The most you can lose is $10.
 
-         Paper trade saved. I'll score it when the session ends.
+         Paper scenario only. Settle later with verified results.
 ```
 
 At 63 cents the answer would have been WAIT, with the price that would change it. Then you can say "tell me when to get in", and `trade-watch` speaks up when the price fits or the idea falls apart.
 
-## The eleven
+## The twelve
 
 | Skill | Say something like | You get |
 |---|---|---|
-| [trading-desk](skills/trading-desk/SKILL.md) | "Run the whole thing" | The other ten, in the right order, on the clock of the session |
+| [decision-lab](skills/decision-lab/SKILL.md) | "Why did I lose despite being right?" | Synthetic lesson, CSV audit, delayed comparisons |
+| [trading-desk](skills/trading-desk/SKILL.md) | "Run the whole thing" | Selected skills, in the right order, on the clock of the session |
 | [market-brief](skills/market-brief/SKILL.md) | "What's moving BTC today?" | Headlines from six feeds, sorted by relevance, with source and age |
 | [perp-market-data](skills/perp-market-data/SKILL.md) | "What would a $50k market buy cost me?" | Price impact, funding, open interest, order book, candles |
 | [prediction-market-data](skills/prediction-market-data/SKILL.md) | "What are the odds right now?" | Target, both order books, fee, break-even rate, past results |
@@ -118,7 +138,7 @@ python3 tests/live.py                     # call every endpoint once
 python3 tools/build.py --zip              # one ZIP per skill and one for the pack
 ```
 
-**Selling it?** Run `python3 tools/build.py --zip --for-sale`, which leaves out every source whose terms don't allow a paid product. As of 25 December 2026 that removes all four venues, so get written permission first and record it in `standard/sources.json`. The [standard](standard/STANDARD.md#9-selling-a-skill) has the details.
+**Distribution check.** If any required source is blocked the full build exits 1 and writes no commercial ZIP. Nothing is published. Run `python3 tools/build.py --zip --for-sale`, which leaves out every source whose terms don't allow a paid product. As of 25 December 2026 that removes all four venues, so get written permission first and record it in `standard/sources.json`. The [standard](standard/STANDARD.md#9-selling-a-skill) has the details.
 
 ## Not financial advice
 

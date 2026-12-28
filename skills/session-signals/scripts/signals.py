@@ -24,6 +24,14 @@ def say(out, usable=True, limited=False):
     return 0 if usable else 3 if limited else 4
 
 
+def finite(v):
+    if isinstance(v, dict):
+        return all(map(finite, v.values()))
+    if isinstance(v, list):
+        return all(map(finite, v))
+    return not isinstance(v, float) or math.isfinite(v)
+
+
 def load(name, *kinds):
     """One JSON file written by another skill, or standard input for "-". The schema says what it is."""
     try:
@@ -37,7 +45,8 @@ def load(name, *kinds):
     except ValueError:
         raise Missing(f'{name} is not JSON') from None
     need(isinstance(data, dict), f'{name} is not an object')
-    need(not kinds or str(data.get('schema', '')).split('/')[0] in kinds, f'{name} should hold {" or ".join(kinds)}, not {data.get("schema")}')
+    need(not kinds or data.get('schema') in tuple(k + '/1' for k in kinds), f'{name} should hold {" or ".join(kinds)}, not {data.get("schema")}')
+    need(finite(data), 'non-finite input')
     return data
 
 
@@ -110,7 +119,7 @@ def drawdown(values):
 def ema(x, a):
     out = [x[0]]
     for v in x[1:]:
-        out.append(a * v + (1 - a) * out[-1])
+        out.append(out[-1] + a * (v - out[-1]))
     return out
 
 
@@ -121,7 +130,7 @@ def rolling(x, n, f):
 def rsi(c, n):
     d = [0.] + [b - a for a, b in zip(c, c[1:])]
     up, down = ema([max(v, 0) for v in d], 1 / n), ema([max(-v, 0) for v in d], 1 / n)
-    return [100 * u / max(u + w, 1e-12) for u, w in zip(up, down)]
+    return [100 * u / (u + w) if u + w > 1e-12 else None for u, w in zip(up, down)]
 
 
 def indicators(rows):
@@ -141,9 +150,14 @@ def indicators(rows):
     r14, low, high = rsi(c, 14), rolling(l, 20, min), rolling(h, 20, max)
     rlo, rhi, busy = rolling(r14, 14, min), rolling(r14, 14, max), rolling(v, 60, lambda w: sum(w) / 60)
     ready = lambda n, x: [a if i >= 3 * n else None for i, a in enumerate(x)]   # A long average needs time to forget its start.
+    prior = [None] + high[:-1]
+    squares = [math.log(x / prev) ** 2 for x, prev in zip(c, before)]
+    ewma = ema(squares, .06)
     return dict(
+        prior_high20=prior, breakout20=[None if a is None else int(x > a) for x, a in zip(c, prior)],
+        ewma_bp=ready(20, [1e4 * math.sqrt(v) for v in ewma]),
         close=c, rsi7=ready(7, rsi(c, 7)), rsi14=ready(14, r14),
-        stoch_rsi=[None if a is None else (x - a) / max(b - a, 1e-9) for x, a, b in zip(r14, rlo, rhi)],
+        stoch_rsi=[None if a is None or b <= a else (x - a) / (b - a) for x, a, b in zip(r14, rlo, rhi)],
         macd=ready(26, [(a - b) / t for a, b, t in zip(macd, ema(macd, .2), atr)]),
         bollinger=[None if m is None else (x - m) / s for x, m, s in zip(c, mean, sd)],
         ema7_21=ready(21, [(a - b) / t for a, b, t in zip(e[7], e[21], atr)]),
@@ -154,7 +168,7 @@ def indicators(rows):
         roc10=[None if i < 10 else (c[i] - c[i - 10]) / atr[i] for i in range(len(c))],
         atr_bp=ready(14, [1e4 * a / x for a, x in zip(atr, c)]),
         volume_ratio=[None if b is None else x / max(b, 1e-9) for x, b in zip(v, busy)],
-        channel20=[None if a is None else (x - a) / max(b - a, 1e-9) for x, a, b in zip(c, low, high)])
+        channel20=[None if a is None or b <= a else (x - a) / (b - a) for x, a, b in zip(c, low, high)])
 # <<< shared core
 
 PRIOR_VAR, PRIOR_SECONDS = 8.8e-10, 30   # Keeps the volatility away from zero while the price has barely moved.
@@ -197,6 +211,9 @@ def session(d, missing):
     if var is None or cut - last[0] > MAX_AGE:
         missing.append(dict(field='formula_up', reason='needs 30 s of prices of this session, the last one at most 5 s old'))
         return out
+    if 'average' in m['settles_on'].get('method', '').lower() or cut >= m['expiry']:
+        missing.append(dict(field='formula_up', reason='terminal model invalid for averaging or expired session'))
+        return out
     z = math.log(last[1] / m['target']) / math.sqrt(var * (m['expiry'] - cut))
     return dict(out, volatility_bp=round(1e4 * math.sqrt(var), 4), z=round(z, 4), formula_up=round(probability(z), 4))
 
@@ -215,7 +232,7 @@ def trend(d):
     v = {k: rounded(x[-1], 3) for k, x in indicators(rows).items()}
     adx, slow, fast, di = v['adx'], v['ema50'], v['ema7_21'], v['di']
     way = 0 if None in (adx, slow, fast, di) else 1 if slow > 0 and fast > 0 and di > 0 else -1 if slow < 0 and fast < 0 and di < 0 else 0
-    state = 'unknown' if adx is None else ('strong ' if adx >= 25 else 'weak ') + ('uptrend' if way > 0 else 'downtrend') if way else 'sideways' if adx < 20 else 'changing'
+    state = 'unknown' if None in (adx, slow, fast, di) else ('strong ' if adx >= 25 else 'weak ') + ('uptrend' if way > 0 else 'downtrend') if way else 'sideways' if adx < 20 else 'changing'
     return dict(interval=d['interval'], candles=len(rows), last_closed=rows[-1][0] + STEP[d['interval']], state=state, way=way, **v)
 
 
@@ -259,16 +276,16 @@ def main(argv=None, clock=time.time):
                 if kind == 'prediction.snapshot':
                     need(d.get('market'), 'the snapshot holds no session')
                     s = session(d, missing)
-                    market = dict(kind='prediction', venue=d['venue'], coin=d['asset'], frame=d['frame'], **{k: d['market'][k] for k in ('id', 'start', 'expiry', 'target')}, tie=d['market']['settles_on']['tie'])
+                    market = dict(kind='prediction', venue=d['venue'], coin=d['asset'], frame=d['frame'], **{k: d['market'][k] for k in ('id', 'start', 'expiry', 'target')}, settles_on=d['market']['settles_on'], tie=d['market']['settles_on']['tie'])
                 elif kind == 'perp.snapshot':
                     flow = pressure(d)
                     market = market or dict(kind='perp', venue=d['venue'], coin=d['symbol'], reference=(d.get('price') or {}).get('mid'))
                 else:
                     trends.append(trend(d))
-            except Missing as e:
+            except (Missing, KeyError, TypeError, ValueError, IndexError, ArithmeticError) as e:
                 missing.append(dict(field=kind, reason=str(e)))
         need(len({u['coin'] for u in used}) == 1, 'the files are about different coins')
-    except Missing as e:
+    except (Missing, KeyError, TypeError, ValueError, IndexError, ArithmeticError) as e:
         return say(dict(schema='signals/1', missing=[dict(field='files', reason=str(e))]), False)
     found = votes(s, flow, trends)
     ways = {v['push'] for v in found if v['push']}
